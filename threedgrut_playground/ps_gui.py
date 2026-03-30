@@ -305,13 +305,13 @@ class Playground:
             if self.engine.camera_type == "Fisheye":
                 psim.SameLine()
                 is_fov_changed, self.engine.camera_fov = psim.SliderFloat(
-                    "FoV", self.engine.camera_fov, v_min=60.0, v_max=180.0
+                    "FoV", self.engine.camera_fov, 60.0, 180.0
                 )
                 self.is_force_canvas_dirty = self.is_force_canvas_dirty or is_fov_changed
             elif self.engine.camera_type == "Pinhole":
                 psim.SameLine()
                 is_fov_changed, self.engine.camera_fov = psim.SliderFloat(
-                    "FoV", self.engine.camera_fov, v_min=30.0, v_max=90
+                    "FoV", self.engine.camera_fov, 30.0, 90.0
                 )
                 new_cam = ps.CameraParameters(
                     ps.CameraIntrinsics(
@@ -379,13 +379,13 @@ class Playground:
 
             psim.PushItemWidth(100)
             settings_changed, self.engine.gamma_correction = psim.SliderFloat(
-                "Gamma Correction", self.engine.gamma_correction, v_min=0.5, v_max=3.0
+                "Gamma Correction", self.engine.gamma_correction, 0.5, 3.0
             )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
             psim.SameLine()
 
             settings_changed, self.engine.max_pbr_bounces = psim.SliderInt(
-                "Max PBR Bounces", self.engine.max_pbr_bounces, v_min=1, v_max=15
+                "Max PBR Bounces", self.engine.max_pbr_bounces, 1, 15
             )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
             psim.PopItemWidth()
@@ -428,7 +428,7 @@ class Playground:
 
                 psim.PushItemWidth(100)
                 env_offset_changed, env_offset = psim.SliderFloat2(
-                    "Offset", self.engine.environment.envmap_offset, v_min=-0.5, v_max=+0.5, format="%.2f"
+                    "Offset", self.engine.environment.envmap_offset, -0.5, 0.5, format="%.2f"
                 )
                 if env_offset_changed:
                     self.engine.environment.envmap_offset[0] = env_offset[0]
@@ -442,10 +442,9 @@ class Playground:
                 ibl_intensity_changed, self.engine.environment.ibl_intensity = psim.SliderFloat(
                     "IBL Intensity",
                     self.engine.environment.ibl_intensity,
-                    v_min=0.1,
-                    v_max=10.0,
-                    format="%.3f",
-                    power=1.0,
+                    0.1,
+                    10.0,
+                    format="%.3f"
                 )
                 if ibl_intensity_changed:
                     self.is_force_canvas_dirty = True
@@ -454,7 +453,7 @@ class Playground:
 
                 # Exposure control
                 exposure_changed, self.engine.environment.exposure = psim.SliderFloat(
-                    "Exposure", self.engine.environment.exposure, v_min=-10.0, v_max=10.0, format="%.3f", power=2.0
+                    "Exposure", self.engine.environment.exposure, -10.0, 10.0, format="%.3f"
                 )
                 if exposure_changed:
                     self.is_force_canvas_dirty = True
@@ -493,23 +492,23 @@ class Playground:
             if self.video_recorder.mode == "depth_of_field":
                 psim.PushItemWidth(75)
                 _, self.video_recorder.min_dof = psim.SliderFloat(
-                    "Min FoV", self.video_recorder.min_dof, v_min=0.0, v_max=24.0
+                    "Min FoV", self.video_recorder.min_dof, 0.0, 24.0
                 )
                 psim.SameLine()
                 _, self.video_recorder.max_dof = psim.SliderFloat(
-                    "Max FoV", self.video_recorder.max_dof, v_min=0.0, v_max=24.0
+                    "Max FoV", self.video_recorder.max_dof, 0.0, 24.0
                 )
                 psim.PopItemWidth()
 
             psim.PushItemWidth(75)
             _, self.video_recorder.frames_between_cameras = psim.SliderInt(
-                "Frames Between", self.video_recorder.frames_between_cameras, v_min=1, v_max=120
+                "Frames Between", self.video_recorder.frames_between_cameras, 1, 120
             )
             psim.SameLine()
-            _, self.video_recorder.video_fps = psim.SliderInt("FPS", self.video_recorder.video_fps, v_min=1, v_max=120)
-            _, self.video_w = psim.SliderInt("Width", self.video_w, v_min=1, v_max=8192)
+            _, self.video_recorder.video_fps = psim.SliderInt("FPS", self.video_recorder.video_fps, 1, 120)
+            _, self.video_w = psim.SliderInt("Width", self.video_w, 1, 8192)
             psim.SameLine()
-            _, self.video_h = psim.SliderInt("Height", self.video_h, v_min=1, v_max=8192)
+            _, self.video_h = psim.SliderInt("Height", self.video_h, 1, 8192)
             psim.PopItemWidth()
 
             trajectory = self.video_recorder.trajectory
@@ -559,10 +558,9 @@ class Playground:
                 changed, values = psim.SliderFloat3(
                     f"SPPos{sp_idx}",
                     [self.slice_plane_pos[sp_idx][0], self.slice_plane_pos[sp_idx][1], self.slice_plane_pos[sp_idx][2]],
-                    v_min=-10.0,
-                    v_max=10.0,
-                    format="%.2f",
-                    power=1.0,
+                    -10.0,
+                    10.0,
+                    format="%.2f"
                 )
                 any_plane_changed |= changed
                 if changed:
@@ -576,10 +574,9 @@ class Playground:
                         self.slice_plane_normal[sp_idx][1],
                         self.slice_plane_normal[sp_idx][2],
                     ],
-                    v_min=-180.0,
-                    v_max=180.0,
-                    format="%.2f",
-                    power=1.0,
+                    -180.0,
+                    180.0,
+                    format="%.2f"
                 )
                 any_plane_changed |= changed
                 if changed:
@@ -645,13 +642,13 @@ class Playground:
             elif self.engine.antialiasing_mode == "16x MSAA":
                 spp_min, spp_max = 16, 16
             settings_changed, self.engine.spp.spp = psim.SliderInt(
-                "SPP", self.engine.spp.spp, v_min=spp_min, v_max=spp_max
+                "SPP", self.engine.spp.spp, spp_min, spp_max
             )
             psim.PopItemWidth()
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
 
             settings_changed, self.engine.spp.batch_size = psim.SliderInt(
-                "Batch Size (#Frames)", self.engine.spp.batch_size, v_min=1, v_max=min(1024, self.engine.spp.spp)
+                "Batch Size (#Frames)", self.engine.spp.batch_size, 1, min(1024, self.engine.spp.spp)
             )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
 
@@ -674,19 +671,26 @@ class Playground:
 
             psim.SameLine()
             settings_changed, self.engine.depth_of_field.spp = psim.SliderInt(
-                "SPP", self.engine.depth_of_field.spp, v_min=1, v_max=256
+                "SPP", self.engine.depth_of_field.spp, 1, 256
             )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
 
             settings_changed, self.engine.depth_of_field.focus_z = psim.SliderFloat(
-                "Focus Z", self.engine.depth_of_field.focus_z, v_min=0.25, v_max=24.0
+                "Focus Z", self.engine.depth_of_field.focus_z, 0.25, 24.0
             )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
 
             psim.SameLine()
             settings_changed, self.engine.depth_of_field.aperture_size = psim.SliderFloat(
-                "Aperture Size", self.engine.depth_of_field.aperture_size, v_min=1e-5, v_max=1e-1, power=10
+                "Aperture Size",
+                self.engine.depth_of_field.aperture_size,
+                1e-5,
+                1e-1
             )
+            # psim.SameLine()
+            # settings_changed, self.engine.depth_of_field.aperture_size = psim.SliderFloat(
+            #     "Aperture Size", self.engine.depth_of_field.aperture_size, v_min=1e-5, v_max=1e-1, power=10
+            # )
             self.is_force_canvas_dirty = self.is_force_canvas_dirty or settings_changed
 
             if self.engine.use_depth_of_field:
@@ -755,10 +759,9 @@ class Playground:
                     changed, values = psim.SliderFloat3(
                         "Diffuse Factor",
                         [material.diffuse_factor[0], material.diffuse_factor[1], material.diffuse_factor[2]],
-                        v_min=0.0,
-                        v_max=1.4,
+                        0.0,
+                        1.4,
                         format="%.3f",
-                        power=1.0,
                     )
                     if changed:
                         material.diffuse_factor[0] = values[0]
@@ -769,10 +772,9 @@ class Playground:
                     changed, values = psim.SliderFloat3(
                         "Emissive Factor",
                         [material.emissive_factor[0], material.emissive_factor[1], material.emissive_factor[2]],
-                        v_min=0.0,
-                        v_max=1.0,
+                        0.0,
+                        1.0,
                         format="%.3f",
-                        power=1.0,
                     )
                     if changed:
                         material.emissive_factor[0] = values[0]
@@ -781,27 +783,27 @@ class Playground:
                         material_changed = True
 
                     changed, value = psim.SliderFloat(
-                        "Metallic Factor", material.metallic_factor, v_min=0.0, v_max=1.0, power=1
+                        "Metallic Factor", material.metallic_factor, 0.0, 1.0
                     )
                     if changed:
                         material.metallic_factor = value
                         material_changed = True
 
                     changed, value = psim.SliderFloat(
-                        "Roughness Factor", material.roughness_factor, v_min=0.0, v_max=1.0, power=1
+                        "Roughness Factor", material.roughness_factor, 0.0, 1.0
                     )
                     if changed:
                         material.roughness_factor = value
                         material_changed = True
 
                     changed, value = psim.SliderFloat(
-                        "Transmission Factor", material.transmission_factor, v_min=0.0, v_max=1.0, power=1
+                        "Transmission Factor", material.transmission_factor, 0.0, 1.0
                     )
                     if changed:
                         material.transmission_factor = value
                         material_changed = True
 
-                    changed, value = psim.SliderFloat("IOR", material.ior, v_min=0.2, v_max=2.0, power=1)
+                    changed, value = psim.SliderFloat("IOR", material.ior, 0.2, 2.0)
                     if changed:
                         material.ior = value
                         material_changed = True
@@ -959,10 +961,9 @@ class Playground:
             changed, values = psim.SliderFloat3(
                 "Translate",
                 [object_transform.tx, object_transform.ty, object_transform.tz],
-                v_min=-5.0,
-                v_max=5.0,
+                -5.0,
+                5.0,
                 format="%.4f",
-                power=1.0,
             )
             if changed:
                 object_transform.tx = values[0]
@@ -973,10 +974,9 @@ class Playground:
             changed, values = psim.SliderFloat3(
                 "Rotate",
                 [object_transform.rx, object_transform.ry, object_transform.rz],
-                v_min=-180.0,
-                v_max=180.0,
+                -180.0,
+                180.0,
                 format="%.3f",
-                power=1.0,
             )
             if changed:
                 object_transform.rx = values[0]
@@ -987,10 +987,9 @@ class Playground:
             changed, values = psim.SliderFloat3(
                 "Scale",
                 [object_transform.sx, object_transform.sy, object_transform.sz],
-                v_min=-5.0,
-                v_max=5.0,
+                -5.0,
+                5.0,
                 format="%.4f",
-                power=1.0,
             )
             if changed:
                 object_transform.sx = values[0]
@@ -1026,7 +1025,7 @@ class Playground:
 
     def _draw_glass_settings_widget(self, obj):
         settings_changed, obj.refractive_index = psim.SliderFloat(
-            "Refractive Index", obj.refractive_index, v_min=0.5, v_max=2.0, power=1
+            "Refractive Index", obj.refractive_index, 0.5, 2.0
         )
         if settings_changed:
             self.primitives.recompute_stacked_buffers()
