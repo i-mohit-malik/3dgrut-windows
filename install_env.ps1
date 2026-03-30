@@ -150,11 +150,6 @@ Write-Host "Initializing Git submodules..." -ForegroundColor Yellow
 git submodule update --init --recursive
 Check-LastCommand "Git submodules initialization"
 
-# Install Python dependencies
-Write-Host "Installing Python requirements from requirements.txt..." -ForegroundColor Yellow
-pip install -r requirements.txt
-Check-LastCommand "Requirements installation"
-
 # Install additional dependencies
 Write-Host "Installing Cython..." -ForegroundColor Yellow
 pip install cython
@@ -163,6 +158,12 @@ Check-LastCommand "Cython installation"
 Write-Host "Installing Hydra-core..." -ForegroundColor Yellow
 pip install hydra-core
 Check-LastCommand "Hydra-core installation"
+
+# Install Python dependencies
+Write-Host "Installing Python requirements from requirements.txt..." -ForegroundColor Yellow
+pip install --no-build-isolation -r requirements.txt
+Check-LastCommand "Requirements installation"
+
 
 # Install Kaolin
 Write-Host "Installing Kaolin (this may take a while)..." -ForegroundColor Yellow
