@@ -67,7 +67,7 @@ class GUI:
         ps.set_give_focus_on_show(True)
 
         ps.set_automatically_compute_scene_extents(False)
-        ps.set_bounding_box(to_np(scene_bbox[0]), to_np(scene_bbox[1]))
+        ps.set_bounding_box(to_np(scene_bbox[0][:3]), to_np(scene_bbox[1][:3]))
 
         # viz stateful parameters & options
         self.viz_do_train = False
