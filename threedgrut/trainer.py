@@ -133,12 +133,16 @@ class Trainer3DGRUT:
         self.setup_training(conf, self.model, self.train_dataset)
         self.init_experiments_tracking(conf)
         self.init_post_processing(conf)
-        self.init_gui(conf, self.model, self.train_dataset, self.val_dataset, self.scene_bbox)
+        self.init_gui(
+            conf, self.model, self.train_dataset, self.val_dataset, self.scene_bbox
+        )
 
     def init_dataloaders(self, conf: DictConfig):
         from threedgrut.datasets.utils import configure_dataloader_for_platform
 
-        train_dataset, val_dataset = datasets.make(name=conf.dataset.type, config=conf, ray_jitter=None)
+        train_dataset, val_dataset = datasets.make(
+            name=conf.dataset.type, config=conf, ray_jitter=None
+        )
         train_dataloader_kwargs = configure_dataloader_for_platform(
             {
                 "num_workers": conf.num_workers,
@@ -159,8 +163,12 @@ class Trainer3DGRUT:
             }
         )
 
-        train_dataloader = MultiEpochsDataLoader(train_dataset, **train_dataloader_kwargs)
-        val_dataloader = torch.utils.data.DataLoader(val_dataset, **val_dataloader_kwargs)
+        train_dataloader = MultiEpochsDataLoader(
+            train_dataset, **train_dataloader_kwargs
+        )
+        val_dataloader = torch.utils.data.DataLoader(
+            val_dataset, **val_dataloader_kwargs
+        )
 
         self.train_dataset = train_dataset
         self.train_dataloader = train_dataloader
@@ -229,7 +237,9 @@ class Trainer3DGRUT:
 
             # Restore post-processing state
             if "post_processing" in checkpoint and self.post_processing is not None:
-                self.post_processing.load_state_dict(checkpoint["post_processing"]["module"])
+                self.post_processing.load_state_dict(
+                    checkpoint["post_processing"]["module"]
+                )
                 for opt, opt_state in zip(
                     self.post_processing_optimizers,
                     checkpoint["post_processing"]["optimizers"],
@@ -275,7 +285,9 @@ class Trainer3DGRUT:
                         device=self.device,
                     )
                     ply_path = conf.initialization.fused_point_cloud_path
-                    logger.info(f"Initializing from accumulated point cloud: {ply_path}")
+                    logger.info(
+                        f"Initializing from accumulated point cloud: {ply_path}"
+                    )
                     model.init_from_fused_point_cloud(ply_path, observer_points)
                 case "point_cloud":
                     try:
@@ -285,18 +297,28 @@ class Trainer3DGRUT:
                         logger.error(e)
                         raise e
                 case "checkpoint":
-                    checkpoint = torch.load(conf.initialization.path, weights_only=False)
+                    checkpoint = torch.load(
+                        conf.initialization.path, weights_only=False
+                    )
                     model.init_from_checkpoint(checkpoint, setup_optimizer=False)
                 case "lidar":
-                    assert conf.dataset.type in ["ncore"], "can only initialize from lidar with NCoreDataset"
+                    assert conf.dataset.type in [
+                        "ncore"
+                    ], "can only initialize from lidar with NCoreDataset"
                     pc = PointCloud.from_sequence(
-                        list(train_dataset.get_point_clouds(step_frame=1, non_dynamic_points_only=True)),
+                        list(
+                            train_dataset.get_point_clouds(
+                                step_frame=1, non_dynamic_points_only=True
+                            )
+                        ),
                         device="cpu",
                     )
                     if conf.initialization.num_points < len(pc.xyz_end):
                         # Deterministically random subsample points if there are more points than the specified number of gaussians
                         rng = torch.Generator().manual_seed(conf.seed_initialization)
-                        idxs = torch.randperm(len(pc.xyz_end), generator=rng)[: conf.initialization.num_points]
+                        idxs = torch.randperm(len(pc.xyz_end), generator=rng)[
+                            : conf.initialization.num_points
+                        ]
                         pc = pc.selected_idxs(idxs)
                     observer_points = torch.tensor(
                         train_dataset.get_observer_points(),
@@ -316,7 +338,9 @@ class Trainer3DGRUT:
             global_step = 0
 
         self.global_step = global_step
-        self.n_epochs = int((conf.n_iterations + len(train_dataset) - 1) / len(train_dataset))
+        self.n_epochs = int(
+            (conf.n_iterations + len(train_dataset) - 1) / len(train_dataset)
+        )
 
     def init_gui(
         self,
@@ -342,7 +366,9 @@ class Trainer3DGRUT:
         self.criterions = Dict(
             psnr=PeakSignalNoiseRatio(data_range=1).to(self.device),
             ssim=StructuralSimilarityIndexMeasure(data_range=1.0).to(self.device),
-            lpips=LearnedPerceptualImagePatchSimilarity(net_type="vgg", normalize=True).to(self.device),
+            lpips=LearnedPerceptualImagePatchSimilarity(
+                net_type="vgg", normalize=True
+            ).to(self.device),
         )
 
     def init_experiments_tracking(self, conf: DictConfig):
@@ -383,13 +409,17 @@ class Trainer3DGRUT:
 
             # Distillation mode: controller activates after main training
             # Total iterations = n_iterations, distillation starts at n_iterations - n_distillation_steps
-            n_distillation_steps = conf.post_processing.get("n_distillation_steps", 5000)
+            n_distillation_steps = conf.post_processing.get(
+                "n_distillation_steps", 5000
+            )
             if use_controller and n_distillation_steps > 0:
                 main_training_steps = conf.n_iterations - n_distillation_steps
                 controller_activation_ratio = main_training_steps / conf.n_iterations
                 controller_distillation = True
                 self._distillation_start_step = main_training_steps
-                logger.info(f"📷 PPISP distillation mode: controller activates at step {main_training_steps}")
+                logger.info(
+                    f"📷 PPISP distillation mode: controller activates at step {main_training_steps}"
+                )
             elif use_controller:
                 controller_activation_ratio = 0.8
                 controller_distillation = False
@@ -417,7 +447,9 @@ class Trainer3DGRUT:
                 max_optimization_iters=conf.n_iterations,
             )
 
-            logger.info(f"📷 {method.upper()} initialized: {num_cameras} cameras, {num_frames} frames")
+            logger.info(
+                f"📷 {method.upper()} initialized: {num_cameras} cameras, {num_frames} frames"
+            )
         else:
             raise ValueError(f"Unknown post-processing method: {method}")
 
@@ -454,7 +486,9 @@ class Trainer3DGRUT:
         # Move losses to cpu once
         metrics["losses"] = {k: v.detach().item() for k, v in losses.items()}
 
-        is_compute_train_hit_metrics = (split == "training") and (step % self.conf.writer.hit_stat_frequency == 0)
+        is_compute_train_hit_metrics = (split == "training") and (
+            step % self.conf.writer.hit_stat_frequency == 0
+        )
         is_compute_validation_metrics = split == "validation"
 
         if is_compute_train_hit_metrics or is_compute_validation_metrics:
@@ -477,7 +511,9 @@ class Trainer3DGRUT:
                 metrics["lpips"] = lpips(pred_rgb_full_clipped, rgb_gt_full).item()
 
             if iteration in self.conf.writer.log_image_views:
-                metrics["img_hit_counts"] = jet_map(outputs["hits_count"][-1], self.conf.writer.max_num_hits)
+                metrics["img_hit_counts"] = jet_map(
+                    outputs["hits_count"][-1], self.conf.writer.max_num_hits
+                )
                 metrics["img_gt"] = gpu_batch.rgb_gt[-1].clip(0, 1.0)
                 metrics["img_pred"] = outputs["pred_rgb"][-1].clip(0, 1.0)
                 metrics["img_pred_dist"] = jet_map(outputs["pred_dist"][-1], 100)
@@ -556,7 +592,12 @@ class Trainer3DGRUT:
                 lambda_scale = self.conf.loss.lambda_scale
 
         # Total loss
-        loss = lambda_l1 * loss_l1 + lambda_ssim * loss_ssim + lambda_opacity * loss_opacity + lambda_scale * loss_scale
+        loss = (
+            lambda_l1 * loss_l1
+            + lambda_ssim * loss_ssim
+            + lambda_opacity * loss_opacity
+            + lambda_scale * loss_scale
+        )
         return dict(
             total_loss=loss,
             l1_loss=lambda_l1 * loss_l1,
@@ -638,9 +679,13 @@ class Trainer3DGRUT:
         if "timings" in metrics:
             for time_key in metrics["timings"]:
                 mean_timings[time_key] = np.mean(metrics["timings"][time_key])
-                writer.add_scalar("time/" + time_key + "/val", mean_timings[time_key], global_step)
+                writer.add_scalar(
+                    "time/" + time_key + "/val", mean_timings[time_key], global_step
+                )
 
-        writer.add_scalar("num_particles/val", self.model.num_gaussians, self.global_step)
+        writer.add_scalar(
+            "num_particles/val", self.model.num_gaussians, self.global_step
+        )
 
         mean_psnr = np.mean(metrics["psnr"])
         writer.add_scalar("psnr/val", mean_psnr, global_step)
@@ -662,7 +707,9 @@ class Trainer3DGRUT:
             ssim_loss = np.mean(metrics["losses"]["ssim_loss"])
             writer.add_scalar("loss/ssim/val", ssim_loss, global_step)
 
-        table = {k: np.mean(v) for k, v in metrics.items() if k in ("psnr", "ssim", "lpips")}
+        table = {
+            k: np.mean(v) for k, v in metrics.items() if k in ("psnr", "ssim", "lpips")
+        }
         for time_key in mean_timings:
             table[time_key] = f"{'{:.2f}'.format(mean_timings[time_key])}" + " ms/it"
         logger.log_table(f"📊 Validation Metrics - Step {global_step}", record=table)
@@ -685,7 +732,11 @@ class Trainer3DGRUT:
         writer = self.tracking.writer
         global_step = self.global_step
 
-        if self.conf.enable_writer and global_step > 0 and global_step % self.conf.log_frequency == 0:
+        if (
+            self.conf.enable_writer
+            and global_step > 0
+            and global_step % self.conf.log_frequency == 0
+        ):
             loss = np.mean(batch_metrics["losses"]["total_loss"])
             writer.add_scalar("loss/total/train", loss, global_step)
             if self.conf.loss.use_l1:
@@ -703,8 +754,13 @@ class Trainer3DGRUT:
             if self.conf.loss.use_scale:
                 scale_loss = np.mean(batch_metrics["losses"]["scale_loss"])
                 writer.add_scalar("loss/scale/train", scale_loss, global_step)
-            if self.post_processing is not None and "post_processing_reg_loss" in batch_metrics["losses"]:
-                post_processing_reg_loss = np.mean(batch_metrics["losses"]["post_processing_reg_loss"])
+            if (
+                self.post_processing is not None
+                and "post_processing_reg_loss" in batch_metrics["losses"]
+            ):
+                post_processing_reg_loss = np.mean(
+                    batch_metrics["losses"]["post_processing_reg_loss"]
+                )
                 writer.add_scalar(
                     "loss/post_processing_reg/train",
                     post_processing_reg_loss,
@@ -715,15 +771,25 @@ class Trainer3DGRUT:
             if "ssim" in batch_metrics:
                 writer.add_scalar("ssim/train", batch_metrics["ssim"], self.global_step)
             if "lpips" in batch_metrics:
-                writer.add_scalar("lpips/train", batch_metrics["lpips"], self.global_step)
+                writer.add_scalar(
+                    "lpips/train", batch_metrics["lpips"], self.global_step
+                )
             if "hits_mean" in batch_metrics:
-                writer.add_scalar("hits/mean/train", batch_metrics["hits_mean"], self.global_step)
+                writer.add_scalar(
+                    "hits/mean/train", batch_metrics["hits_mean"], self.global_step
+                )
             if "hits_std" in batch_metrics:
-                writer.add_scalar("hits/std/train", batch_metrics["hits_std"], self.global_step)
+                writer.add_scalar(
+                    "hits/std/train", batch_metrics["hits_std"], self.global_step
+                )
             if "hits_min" in batch_metrics:
-                writer.add_scalar("hits/min/train", batch_metrics["hits_min"], self.global_step)
+                writer.add_scalar(
+                    "hits/min/train", batch_metrics["hits_min"], self.global_step
+                )
             if "hits_max" in batch_metrics:
-                writer.add_scalar("hits/max/train", batch_metrics["hits_max"], self.global_step)
+                writer.add_scalar(
+                    "hits/max/train", batch_metrics["hits_max"], self.global_step
+                )
 
             if "timings" in batch_metrics:
                 for time_key in batch_metrics["timings"]:
@@ -733,8 +799,12 @@ class Trainer3DGRUT:
                         self.global_step,
                     )
 
-            writer.add_scalar("num_particles/train", self.model.num_gaussians, self.global_step)
-            writer.add_scalar("train/num_GS", self.model.num_gaussians, self.global_step)
+            writer.add_scalar(
+                "num_particles/train", self.model.num_gaussians, self.global_step
+            )
+            writer.add_scalar(
+                "train/num_GS", self.model.num_gaussians, self.global_step
+            )
 
             # # NOTE: hack to easily compare with 3DGS
             # writer.add_scalar("train_loss_patches/total_loss", loss, global_step)
@@ -764,9 +834,15 @@ class Trainer3DGRUT:
         # Export the mixture-of-3d-gaussians
         logger.log_rule("Exporting Models")
         if conf.export_ply.enabled:
-            ply_path = conf.export_ply.path if conf.export_ply.path else os.path.join(out_dir, "export_last.ply")
+            ply_path = (
+                conf.export_ply.path
+                if conf.export_ply.path
+                else os.path.join(out_dir, "export_last.ply")
+            )
             exporter = PLYExporter()
-            exporter.export(self.model, Path(ply_path), dataset=self.train_dataset, conf=conf)
+            exporter.export(
+                self.model, Path(ply_path), dataset=self.train_dataset, conf=conf
+            )
         if conf.export_usd.enabled:
             # Determine format for filename suffix
             usdz_format = getattr(conf.export_usd, "format", "nurec")
@@ -855,13 +931,19 @@ class Trainer3DGRUT:
         if self.post_processing is not None:
             parameters["post_processing"] = {
                 "module": self.post_processing.state_dict(),
-                "optimizers": [opt.state_dict() for opt in self.post_processing_optimizers],
-                "schedulers": [sched.state_dict() for sched in self.post_processing_schedulers],
+                "optimizers": [
+                    opt.state_dict() for opt in self.post_processing_optimizers
+                ],
+                "schedulers": [
+                    sched.state_dict() for sched in self.post_processing_schedulers
+                ],
             }
 
         os.makedirs(os.path.join(out_dir, f"ours_{int(global_step)}"), exist_ok=True)
         if not last_checkpoint:
-            ckpt_path = os.path.join(out_dir, f"ours_{int(global_step)}", f"ckpt_{global_step}.pt")
+            ckpt_path = os.path.join(
+                out_dir, f"ours_{int(global_step)}", f"ckpt_{global_step}.pt"
+            )
         else:
             ckpt_path = os.path.join(out_dir, "ckpt_last.pt")
         torch.save(parameters, ckpt_path)
@@ -909,7 +991,10 @@ class Trainer3DGRUT:
         conf: DictConfig,
     ):
         # Freeze Gaussians and suspend strategy when distillation starts
-        if self._distillation_start_step >= 0 and global_step >= self._distillation_start_step:
+        if (
+            self._distillation_start_step >= 0
+            and global_step >= self._distillation_start_step
+        ):
             self.model.freeze_gaussians()
             self.strategy.suspend()
 
@@ -918,7 +1003,9 @@ class Trainer3DGRUT:
             gpu_batch = self.train_dataset.get_gpu_batch_with_intrinsics(batch)
 
         # Perform validation if required
-        is_time_to_validate = (global_step > 0 or conf.validate_first) and (global_step % self.val_frequency == 0)
+        is_time_to_validate = (global_step > 0 or conf.validate_first) and (
+            global_step % self.val_frequency == 0
+        )
         if is_time_to_validate:
             self.run_validation_pass(conf)
 
@@ -931,15 +1018,21 @@ class Trainer3DGRUT:
         # Apply post-processing to rendered output
         if self.post_processing is not None:
             with torch.cuda.nvtx.range(f"train_{global_step}_post_processing"):
-                outputs = apply_post_processing(self.post_processing, outputs, gpu_batch, training=True)
+                outputs = apply_post_processing(
+                    self.post_processing, outputs, gpu_batch, training=True
+                )
 
         # Compute the losses of a single batch
         with torch.cuda.nvtx.range(f"train_{global_step}_loss"):
             batch_losses = self.get_losses(gpu_batch, outputs)
             # Add post-processing regularization loss
             if self.post_processing is not None:
-                post_processing_reg_loss = self.post_processing.get_regularization_loss()
-                batch_losses["total_loss"] = batch_losses["total_loss"] + post_processing_reg_loss
+                post_processing_reg_loss = (
+                    self.post_processing.get_regularization_loss()
+                )
+                batch_losses["total_loss"] = (
+                    batch_losses["total_loss"] + post_processing_reg_loss
+                )
                 batch_losses["post_processing_reg_loss"] = post_processing_reg_loss
 
         # Backward strategy step
@@ -1010,7 +1103,8 @@ class Trainer3DGRUT:
 
         # Update the BVH if required
         if scene_updated or (
-            conf.model.bvh_update_frequency > 0 and global_step % conf.model.bvh_update_frequency == 0
+            conf.model.bvh_update_frequency > 0
+            and global_step % conf.model.bvh_update_frequency == 0
         ):
             with torch.cuda.nvtx.range(f"train_{global_step}_bvh"):
                 profilers["build_as"].start()
@@ -1031,9 +1125,13 @@ class Trainer3DGRUT:
             iteration=iter,
         )
         if "forward_render" in self.model.renderer.timings:
-            batch_metrics["timings"]["forward_render_cuda"] = self.model.renderer.timings["forward_render"]
+            batch_metrics["timings"]["forward_render_cuda"] = (
+                self.model.renderer.timings["forward_render"]
+            )
         if "backward_render" in self.model.renderer.timings:
-            batch_metrics["timings"]["backward_render_cuda"] = self.model.renderer.timings["backward_render"]
+            batch_metrics["timings"]["backward_render_cuda"] = (
+                self.model.renderer.timings["backward_render"]
+            )
         metrics.append(batch_metrics)
 
         # !!! Below global step has been incremented !!!
@@ -1099,7 +1197,9 @@ class Trainer3DGRUT:
                 outputs = self.model(gpu_batch, train=False)
                 # Apply post-processing for validation (novel view mode)
                 if self.post_processing is not None:
-                    outputs = apply_post_processing(self.post_processing, outputs, gpu_batch, training=False)
+                    outputs = apply_post_processing(
+                        self.post_processing, outputs, gpu_batch, training=False
+                    )
                 profilers["inference"].end()
 
                 batch_losses = self.get_losses(gpu_batch, outputs)
@@ -1112,7 +1212,9 @@ class Trainer3DGRUT:
                     iteration=val_iteration,
                 )
 
-                self.log_validation_iter(gpu_batch, outputs, batch_metrics, iteration=val_iteration)
+                self.log_validation_iter(
+                    gpu_batch, outputs, batch_metrics, iteration=val_iteration
+                )
                 metrics.append(batch_metrics)
 
         logger.end_progress(task_name="Validation")
@@ -1131,7 +1233,9 @@ class Trainer3DGRUT:
         for d in list_of_dicts:
             for k, v in d.items():
                 if isinstance(v, dict):
-                    flat_dict[k] = defaultdict(list) if k not in flat_dict else flat_dict[k]
+                    flat_dict[k] = (
+                        defaultdict(list) if k not in flat_dict else flat_dict[k]
+                    )
                     for inner_k, inner_v in v.items():
                         flat_dict[k][inner_k].append(inner_v)
                 else:
@@ -1142,13 +1246,17 @@ class Trainer3DGRUT:
         """Initiate training logic for n_epochs.
         Training and validation are controlled by the config.
         """
-        assert self.model.optimizer is not None, "Optimizer needs to be initialized before the training can start!"
+        assert (
+            self.model.optimizer is not None
+        ), "Optimizer needs to be initialized before the training can start!"
         conf = self.conf
 
         logger.log_rule(f"Training {conf.render.method.upper()}")
 
         # Training loop
-        logger.start_progress(task_name="Training", total_steps=conf.n_iterations, color="spring_green1")
+        logger.start_progress(
+            task_name="Training", total_steps=conf.n_iterations, color="spring_green1"
+        )
 
         for epoch_idx in range(self.n_epochs):
             self.run_train_pass(conf)

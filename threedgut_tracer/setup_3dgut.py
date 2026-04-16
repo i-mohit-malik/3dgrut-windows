@@ -24,14 +24,24 @@ from threedgrut.utils import jit
 # ----------------------------------------------------------------------------
 #
 def setup_3dgut(conf):
-    build_dir = torch.utils.cpp_extension._get_build_directory("lib3dgut_cc", verbose=True)
+    build_dir = torch.utils.cpp_extension._get_build_directory(
+        "lib3dgut_cc", verbose=True
+    )
 
     include_paths = []
     prefix = os.path.dirname(__file__)
     include_paths.append(os.path.join(prefix, "include"))
-    include_paths.append(os.path.join(prefix, "..", "thirdparty", "tiny-cuda-nn", "include"))
-    include_paths.append(os.path.join(prefix, "..", "thirdparty", "tiny-cuda-nn", "dependencies"))
-    include_paths.append(os.path.join(prefix, "..", "thirdparty", "tiny-cuda-nn", "dependencies", "fmt", "include"))
+    include_paths.append(
+        os.path.join(prefix, "..", "thirdparty", "tiny-cuda-nn", "include")
+    )
+    include_paths.append(
+        os.path.join(prefix, "..", "thirdparty", "tiny-cuda-nn", "dependencies")
+    )
+    include_paths.append(
+        os.path.join(
+            prefix, "..", "thirdparty", "tiny-cuda-nn", "dependencies", "fmt", "include"
+        )
+    )
     include_paths.append(build_dir)
 
     # Compiler options.
@@ -118,7 +128,9 @@ def setup_3dgut(conf):
             "-I",
             os.path.join(os.path.dirname(__file__), "include"),
             "-I",
-            os.path.join(os.path.dirname(__file__), "..", "threedgrt_tracer", "include"),
+            os.path.join(
+                os.path.dirname(__file__), "..", "threedgrt_tracer", "include"
+            ),
             "-line-directive-mode",
             "none",
             "-matrix-layout-row-major",  # NB : this is required for cuda target

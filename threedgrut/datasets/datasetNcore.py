@@ -119,7 +119,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         self.split: str = split
 
         # load single-sequence NCore V4 meta-file
-        assert (path := Path(datapath)).is_file(), f"NCoreDataset: provided path {path} not a file"
+        assert (
+            path := Path(datapath)
+        ).is_file(), f"NCoreDataset: provided path {path} not a file"
         with open(path, "r") as fp:
             try:
                 dataset_meta = json.load(fp)
@@ -129,7 +131,12 @@ class NCoreDataset(torch.utils.data.Dataset):
         assert all(
             (
                 key in dataset_meta
-                for key in ("sequence_id", "sequence_timestamp_interval_us", "version", "component_stores")
+                for key in (
+                    "sequence_id",
+                    "sequence_timestamp_interval_us",
+                    "version",
+                    "component_stores",
+                )
             )
         ), f"NCoreDataset: provided json file {path} not a NCore V4 single-sequence file"
 
@@ -142,7 +149,10 @@ class NCoreDataset(torch.utils.data.Dataset):
             chunk_time_range_us.start += int(seek_offset_sec * 1e6)
         # duration_sec = -1 means "use all available frames"
         if duration_sec is not None and duration_sec > 0:
-            chunk_time_range_us.end = min(chunk_time_range_us.start + int(duration_sec * 1e6), chunk_time_range_us.end)
+            chunk_time_range_us.end = min(
+                chunk_time_range_us.start + int(duration_sec * 1e6),
+                chunk_time_range_us.end,
+            )
 
         self.sequence_id: str = dataset_meta["sequence_id"]
         self.sequence_meta_file_path: Path = path
@@ -166,13 +176,17 @@ class NCoreDataset(torch.utils.data.Dataset):
                 # in case we move back from a worker to the main process we should also re-init
                 self.worker_id = None
                 self.rng = np.random.default_rng(seed=0)  # deterministic sampling
-            case torch.utils.data._utils.worker.WorkerInfo(id=worker_id, seed=worker_seed):  # type:ignore
+            case torch.utils.data._utils.worker.WorkerInfo(
+                id=worker_id, seed=worker_seed
+            ):  # type:ignore
                 # worker process case
                 if self.sequence_loaders and self.worker_id is worker_id:
                     # skip re-initialization
                     return
                 self.worker_id = worker_id
-                self.rng = np.random.default_rng(seed=worker_seed)  # non-deterministic sampling
+                self.rng = np.random.default_rng(
+                    seed=worker_seed
+                )  # non-deterministic sampling
 
         # Reload case: check if reloading is sufficient for initialization
         if self.sequence_loaders:
@@ -191,34 +205,53 @@ class NCoreDataset(torch.utils.data.Dataset):
 
         self.n_unique_cameras = 0
         self.camera_unique_ids: dict[str, list[UniqueSensorId]] = defaultdict(list)
-        self.sequence_camera_sensors: dict[str, dict[str, ncore.data.CameraSensorProtocol]] = {}
-        self.sequence_camera_models: dict[str, dict[str, ncore.sensors.CameraModel]] = {}
-        self.sequence_camera_unique_ids: dict[str, dict[str, UniqueSensorId]] = {}
-        self.sequence_cameras_all_pixels: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
-        self.sequence_cameras_all_rays: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
-        self.sequence_cameras_valid_pixels_ego_masks: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
-        self.sequence_cameras_frame_valid_pixels_masks: dict[str, dict[str, dict[int, np.ndarray]]] = defaultdict(
-            lambda: defaultdict(dict)
+        self.sequence_camera_sensors: dict[
+            str, dict[str, ncore.data.CameraSensorProtocol]
+        ] = {}
+        self.sequence_camera_models: dict[str, dict[str, ncore.sensors.CameraModel]] = (
+            {}
         )
-        self.sequence_cameras_pixels_subsample: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
-        self.sequence_cameras_rays_subsample: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
+        self.sequence_camera_unique_ids: dict[str, dict[str, UniqueSensorId]] = {}
+        self.sequence_cameras_all_pixels: dict[str, dict[str, np.ndarray]] = (
+            defaultdict(dict)
+        )
+        self.sequence_cameras_all_rays: dict[str, dict[str, np.ndarray]] = defaultdict(
+            dict
+        )
+        self.sequence_cameras_valid_pixels_ego_masks: dict[
+            str, dict[str, np.ndarray]
+        ] = defaultdict(dict)
+        self.sequence_cameras_frame_valid_pixels_masks: dict[
+            str, dict[str, dict[int, np.ndarray]]
+        ] = defaultdict(lambda: defaultdict(dict))
+        self.sequence_cameras_pixels_subsample: dict[str, dict[str, np.ndarray]] = (
+            defaultdict(dict)
+        )
+        self.sequence_cameras_rays_subsample: dict[str, dict[str, np.ndarray]] = (
+            defaultdict(dict)
+        )
 
         self.n_unique_lidars = 0
         self.lidar_unique_ids: dict[str, list[UniqueSensorId]] = defaultdict(list)
-        self.sequence_lidar_sensors: dict[str, dict[str, ncore.data.LidarSensorProtocol]] = {}
+        self.sequence_lidar_sensors: dict[
+            str, dict[str, ncore.data.LidarSensorProtocol]
+        ] = {}
         self.sequence_lidar_unique_ids: dict[str, dict[str, UniqueSensorId]] = {}
 
         sequence_id = self.sequence_id
 
         # Construct V4 sequence loader — SequenceComponentGroupsReader handles
         # expansion of the meta JSON file to component store paths internally.
-        sequence_loader = self.sequence_loaders[sequence_id] = ncore.data.v4.SequenceLoaderV4(
-            ncore.data.v4.SequenceComponentGroupsReader(
-                [self.sequence_meta_file_path], open_consolidated=self.open_consolidated
-            ),
-            poses_component_group_name=self.poses_component_group,
-            intrinsics_component_group_name=self.intrinsics_component_group,
-            masks_component_group_name=self.masks_component_group,
+        sequence_loader = self.sequence_loaders[sequence_id] = (
+            ncore.data.v4.SequenceLoaderV4(
+                ncore.data.v4.SequenceComponentGroupsReader(
+                    [self.sequence_meta_file_path],
+                    open_consolidated=self.open_consolidated,
+                ),
+                poses_component_group_name=self.poses_component_group,
+                intrinsics_component_group_name=self.intrinsics_component_group,
+                masks_component_group_name=self.masks_component_group,
+            )
         )
 
         # Auto-detect _single_ sensors if not specified - sensors need to be specified explicitly
@@ -257,7 +290,8 @@ class NCoreDataset(torch.utils.data.Dataset):
 
         # Load camera sensors
         camera_sensors = self.sequence_camera_sensors[sequence_id] = {
-            camera_id: sequence_loader.get_camera_sensor(camera_id) for camera_id in self.camera_ids
+            camera_id: sequence_loader.get_camera_sensor(camera_id)
+            for camera_id in self.camera_ids
         }
 
         # Load camera models
@@ -267,14 +301,20 @@ class NCoreDataset(torch.utils.data.Dataset):
 
             # Scale camera model parameters for downsampled images
             if self.downsample < 1.0:
-                model_params = model_params.transform(image_domain_scale=self.downsample)
+                model_params = model_params.transform(
+                    image_domain_scale=self.downsample
+                )
 
-            camera_model = ncore.sensors.CameraModel.from_parameters(model_params, device="cpu", dtype=torch.float32)
+            camera_model = ncore.sensors.CameraModel.from_parameters(
+                model_params, device="cpu", dtype=torch.float32
+            )
 
             camera_models[camera_id] = camera_model
 
         # Log per-camera image resolutions
-        logger.info(f"NCoreDataset [{self.split}] sequence '{sequence_id}' per-camera image resolutions:")
+        logger.info(
+            f"NCoreDataset [{self.split}] sequence '{sequence_id}' per-camera image resolutions:"
+        )
         for camera_id, camera_model in camera_models.items():
             width = int(camera_model.resolution[0].item())
             height = int(camera_model.resolution[1].item())
@@ -282,18 +322,32 @@ class NCoreDataset(torch.utils.data.Dataset):
 
         # Construct unique camera instance ids and indices
         self.sequence_camera_unique_ids[sequence_id] = {
-            camera_id: UniqueSensorId("@".join((camera_id, sequence_id)), camera_instance_idx)
-            for camera_instance_idx, camera_id in enumerate(self.camera_ids, self.n_unique_cameras)
+            camera_id: UniqueSensorId(
+                "@".join((camera_id, sequence_id)), camera_instance_idx
+            )
+            for camera_instance_idx, camera_id in enumerate(
+                self.camera_ids, self.n_unique_cameras
+            )
         }
         self.n_unique_cameras += len(self.camera_ids)
         for camera_id in self.camera_ids:
-            self.camera_unique_ids[camera_id].append(self.sequence_camera_unique_ids[sequence_id][camera_id])
+            self.camera_unique_ids[camera_id].append(
+                self.sequence_camera_unique_ids[sequence_id][camera_id]
+            )
 
         # Restrict effective FOV of omnidirectional cameras
         for camera_model in camera_models.values():
-            if not isinstance(camera_model, (ncore.sensors.FThetaCameraModel, ncore.sensors.OpenCVFisheyeCameraModel)):
+            if not isinstance(
+                camera_model,
+                (
+                    ncore.sensors.FThetaCameraModel,
+                    ncore.sensors.OpenCVFisheyeCameraModel,
+                ),
+            ):
                 continue
-            camera_model.max_angle = min(np.deg2rad(self.camera_max_fov_deg) / 2.0, camera_model.max_angle)
+            camera_model.max_angle = min(
+                np.deg2rad(self.camera_max_fov_deg) / 2.0, camera_model.max_angle
+            )
 
         # Determine all pixels and rays per camera
         for camera_id in self.camera_ids:
@@ -303,25 +357,43 @@ class NCoreDataset(torch.utils.data.Dataset):
             w = int(camera_model.resolution[0].item())
             h = int(camera_model.resolution[1].item())
 
-            camera_pixels_x, camera_pixels_y = np.meshgrid(np.arange(w, dtype=np.int16), np.arange(h, dtype=np.int16))
+            camera_pixels_x, camera_pixels_y = np.meshgrid(
+                np.arange(w, dtype=np.int16), np.arange(h, dtype=np.int16)
+            )
 
             self.sequence_cameras_all_pixels[sequence_id] |= {
-                camera_id: np.stack([camera_pixels_x.flatten(), camera_pixels_y.flatten()], axis=1)
+                camera_id: np.stack(
+                    [camera_pixels_x.flatten(), camera_pixels_y.flatten()], axis=1
+                )
             }
 
             if self.n_val_image_subsample > 1:
                 assert (
-                    w % self.n_val_image_subsample == 0 and h % self.n_val_image_subsample == 0
+                    w % self.n_val_image_subsample == 0
+                    and h % self.n_val_image_subsample == 0
                 ), f"NCoreDataset: Validation subsample factor {self.n_val_image_subsample} invalid for camera {camera_id} with resolution {w}x{h}"
                 camera_pixels_x_subsample, camera_pixels_y_subsample = np.meshgrid(
-                    np.arange(start=0, stop=w, step=self.n_val_image_subsample, dtype=np.int16),
-                    np.arange(start=0, stop=h, step=self.n_val_image_subsample, dtype=np.int16),
+                    np.arange(
+                        start=0, stop=w, step=self.n_val_image_subsample, dtype=np.int16
+                    ),
+                    np.arange(
+                        start=0, stop=h, step=self.n_val_image_subsample, dtype=np.int16
+                    ),
                 )
             else:
-                camera_pixels_x_subsample, camera_pixels_y_subsample = camera_pixels_x, camera_pixels_y
+                camera_pixels_x_subsample, camera_pixels_y_subsample = (
+                    camera_pixels_x,
+                    camera_pixels_y,
+                )
 
             self.sequence_cameras_pixels_subsample[sequence_id] |= {
-                camera_id: np.stack([camera_pixels_x_subsample.flatten(), camera_pixels_y_subsample.flatten()], axis=1)
+                camera_id: np.stack(
+                    [
+                        camera_pixels_x_subsample.flatten(),
+                        camera_pixels_y_subsample.flatten(),
+                    ],
+                    axis=1,
+                )
             }
 
             # Statically unmasked pixels (ego mask)
@@ -333,15 +405,23 @@ class NCoreDataset(torch.utils.data.Dataset):
                 camera_valid_pixels_ego_mask = np.logical_not(camera_mask_array)
             else:
                 camera_valid_pixels_ego_mask = np.ones(
-                    (int(camera_model.resolution[1].item()), int(camera_model.resolution[0].item())), dtype=bool
+                    (
+                        int(camera_model.resolution[1].item()),
+                        int(camera_model.resolution[0].item()),
+                    ),
+                    dtype=bool,
                 )
-            self.sequence_cameras_valid_pixels_ego_masks[sequence_id] |= {camera_id: camera_valid_pixels_ego_mask}
+            self.sequence_cameras_valid_pixels_ego_masks[sequence_id] |= {
+                camera_id: camera_valid_pixels_ego_mask
+            }
 
             # Precompute all rays
             h_rays = h
             w_rays = w
             self.sequence_cameras_all_rays[sequence_id] |= {
-                camera_id: camera_model.pixels_to_camera_rays(self.sequence_cameras_all_pixels[sequence_id][camera_id])
+                camera_id: camera_model.pixels_to_camera_rays(
+                    self.sequence_cameras_all_pixels[sequence_id][camera_id]
+                )
                 .reshape(h_rays, w_rays, 3)
                 .numpy()
             }
@@ -354,38 +434,58 @@ class NCoreDataset(torch.utils.data.Dataset):
 
         # Load lidar sensors
         self.sequence_lidar_sensors[sequence_id] = {
-            lidar_id: sequence_loader.get_lidar_sensor(lidar_id) for lidar_id in self.lidar_ids
+            lidar_id: sequence_loader.get_lidar_sensor(lidar_id)
+            for lidar_id in self.lidar_ids
         }
 
         # Construct unique lidar instance ids and indices
         self.sequence_lidar_unique_ids[sequence_id] = {
-            lidar_id: UniqueSensorId("@".join((lidar_id, sequence_id)), lidar_instance_idx)
-            for lidar_instance_idx, lidar_id in enumerate(self.lidar_ids, self.n_unique_lidars)
+            lidar_id: UniqueSensorId(
+                "@".join((lidar_id, sequence_id)), lidar_instance_idx
+            )
+            for lidar_instance_idx, lidar_id in enumerate(
+                self.lidar_ids, self.n_unique_lidars
+            )
         }
         self.n_unique_lidars += len(self.lidar_ids)
         for lidar_id in self.lidar_ids:
-            self.lidar_unique_ids[lidar_id].append(self.sequence_lidar_unique_ids[sequence_id][lidar_id])
+            self.lidar_unique_ids[lidar_id].append(
+                self.sequence_lidar_unique_ids[sequence_id][lidar_id]
+            )
 
         # Determine linear per-sensor-frame index ranges depending on dataset time restrictions,
         # making sure *both* frame start and end-times are fully covered
         def get_sensor_frame_range(frames_timestamps_us: np.ndarray) -> range:
             # make sure end-of-frame times are are covered by the time range
-            cover_range = self.time_range_us.cover_range(frames_timestamps_us[:, ncore.data.FrameTimepoint.END])
+            cover_range = self.time_range_us.cover_range(
+                frames_timestamps_us[:, ncore.data.FrameTimepoint.END]
+            )
             # make sure that the first frame's start-of-frame time is also covered - skip frames as required
             # (could be more than a single frame if frame ranges are not exclusively partitioning the time range)
             while len(cover_range) and (
-                int(frames_timestamps_us[cover_range.start, ncore.data.FrameTimepoint.START]) not in self.time_range_us
+                int(
+                    frames_timestamps_us[
+                        cover_range.start, ncore.data.FrameTimepoint.START
+                    ]
+                )
+                not in self.time_range_us
             ):
                 cover_range = cover_range[1:]
 
             return cover_range
 
         self.camera_frame_ranges: dict[str, range] = {
-            camera_id: get_sensor_frame_range(self.sequence_camera_sensors[sequence_id][camera_id].frames_timestamps_us)
+            camera_id: get_sensor_frame_range(
+                self.sequence_camera_sensors[sequence_id][
+                    camera_id
+                ].frames_timestamps_us
+            )
             for camera_id in self.camera_ids
         }
         self.lidar_frame_ranges: dict[str, range] = {
-            lidar_id: get_sensor_frame_range(self.sequence_lidar_sensors[sequence_id][lidar_id].frames_timestamps_us)
+            lidar_id: get_sensor_frame_range(
+                self.sequence_lidar_sensors[sequence_id][lidar_id].frames_timestamps_us
+            )
             for lidar_id in self.lidar_ids
         }
 
@@ -394,7 +494,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         self.camera_val_frame_indices: dict[str, np.ndarray] = {}
         frames_per_camera_dict: dict[str, int] = {}
         for camera_id, camera_frame_range in self.camera_frame_ranges.items():
-            all_frames = np.arange(camera_frame_range.start, camera_frame_range.stop, dtype=np.int32)
+            all_frames = np.arange(
+                camera_frame_range.start, camera_frame_range.stop, dtype=np.int32
+            )
 
             # Validation: every val_frame_interval-th frame (e.g., 0, 8, 16, 24, ...)
             val_mask = (all_frames % self.val_frame_interval) == 0
@@ -404,20 +506,28 @@ class NCoreDataset(torch.utils.data.Dataset):
             self.camera_train_frame_indices[camera_id] = all_frames[~val_mask]
 
             if self.split == "train":
-                frames_per_camera_dict[camera_id] = len(self.camera_train_frame_indices[camera_id])
+                frames_per_camera_dict[camera_id] = len(
+                    self.camera_train_frame_indices[camera_id]
+                )
             else:
-                frames_per_camera_dict[camera_id] = len(self.camera_val_frame_indices[camera_id])
+                frames_per_camera_dict[camera_id] = len(
+                    self.camera_val_frame_indices[camera_id]
+                )
 
         # Log temporal window and frame counts
         temporal_start_sec = self.time_range_us.start / 1e6
         temporal_end_sec = self.time_range_us.end / 1e6
-        temporal_duration_sec = (self.time_range_us.end - self.time_range_us.start) / 1e6
+        temporal_duration_sec = (
+            self.time_range_us.end - self.time_range_us.start
+        ) / 1e6
         logger.info(
             f"NCoreDataset [{self.split}] - Temporal window: {temporal_start_sec:.2f}s to {temporal_end_sec:.2f}s (duration: {temporal_duration_sec:.2f}s)"
         )
 
         total_frames = sum(frames_per_camera_dict.values())
-        logger.info(f"NCoreDataset [{self.split}] frame counts (after temporal filtering):")
+        logger.info(
+            f"NCoreDataset [{self.split}] frame counts (after temporal filtering):"
+        )
         for camera_id, count in frames_per_camera_dict.items():
             logger.info(f"  {camera_id}: {count} frames")
         logger.info(f"  Total: {total_frames} frames")
@@ -433,8 +543,12 @@ class NCoreDataset(torch.utils.data.Dataset):
             cumulative_offset += frames_per_camera_dict[camera_id]
 
         # Compute world-to-world_global transformation from pose graph
-        world_world_global_edge = sequence_loader.pose_graph.get_edge("world", "world_global")
-        assert world_world_global_edge is not None, "World-to-world_global poses are required to determine scene extent"
+        world_world_global_edge = sequence_loader.pose_graph.get_edge(
+            "world", "world_global"
+        )
+        assert (
+            world_world_global_edge is not None
+        ), "World-to-world_global poses are required to determine scene extent"
         T_world_base = world_world_global_edge.T_source_target
         self.T_world_common_world_base: npt.NDArray[np.float64] = T_world_base
         T_world_base_world_common = np.linalg.inv(T_world_base).astype(np.float32)
@@ -442,11 +556,13 @@ class NCoreDataset(torch.utils.data.Dataset):
 
         # Compute per-frame valid pixels from static ego-car masks
         for camera_id, camera_frame_range in self.camera_frame_ranges.items():
-            camera_valid_pixels_ego_mask = self.sequence_cameras_valid_pixels_ego_masks[sequence_id][camera_id]
+            camera_valid_pixels_ego_mask = self.sequence_cameras_valid_pixels_ego_masks[
+                sequence_id
+            ][camera_id]
             for camera_frame_idx in camera_frame_range:
-                self.sequence_cameras_frame_valid_pixels_masks[sequence_id][camera_id] |= {
-                    camera_frame_idx: camera_valid_pixels_ego_mask.copy()
-                }
+                self.sequence_cameras_frame_valid_pixels_masks[sequence_id][
+                    camera_id
+                ] |= {camera_frame_idx: camera_valid_pixels_ego_mask.copy()}
 
         # Compute the first frame timestamp for relative time computation
         self.first_frame_timestamp_us = None
@@ -454,8 +570,13 @@ class NCoreDataset(torch.utils.data.Dataset):
             camera_sensor = self.sequence_camera_sensors[sequence_id][camera_id]
             camera_frame_range = self.camera_frame_ranges[camera_id]
             if len(camera_frame_range) > 0:
-                first_frame_ts = camera_sensor.get_frame_timestamp_us(camera_frame_range.start)
-                if self.first_frame_timestamp_us is None or first_frame_ts < self.first_frame_timestamp_us:
+                first_frame_ts = camera_sensor.get_frame_timestamp_us(
+                    camera_frame_range.start
+                )
+                if (
+                    self.first_frame_timestamp_us is None
+                    or first_frame_ts < self.first_frame_timestamp_us
+                ):
                     self.first_frame_timestamp_us = first_frame_ts
 
         if self.first_frame_timestamp_us is None:
@@ -464,11 +585,17 @@ class NCoreDataset(torch.utils.data.Dataset):
     def get_camera_sensor_ids(self, unique_sensors: bool = True) -> list[str]:
         """Returns the unique (unique_sensors=True) or logical (unique_sensors=False) camera sensor ids"""
         if unique_sensors:
-            return [unique_id.id for unique_ids in self.camera_unique_ids.values() for unique_id in unique_ids]
+            return [
+                unique_id.id
+                for unique_ids in self.camera_unique_ids.values()
+                for unique_id in unique_ids
+            ]
         else:
             return self.camera_ids
 
-    def get_n_frames_per_camera(self, unique_sensors: bool = True) -> npt.NDArray[np.int32]:
+    def get_n_frames_per_camera(
+        self, unique_sensors: bool = True
+    ) -> npt.NDArray[np.int32]:
         """Returns an array of split-specific frame counts per camera sensor instance.
 
         For training split: returns training-only frame counts (excluding validation frames).
@@ -477,14 +604,18 @@ class NCoreDataset(torch.utils.data.Dataset):
         self._init_worker()  # make sure worker is initialized at this point
 
         frame_indices = (
-            self.camera_train_frame_indices if self.split.startswith("train") else self.camera_val_frame_indices
+            self.camera_train_frame_indices
+            if self.split.startswith("train")
+            else self.camera_val_frame_indices
         )
         return np.array(
             [len(frame_indices[camera_id]) for camera_id in self.camera_ids],
             dtype=np.int32,
         )
 
-    def _get_camera_centers(self, camera_id: str, frame_indices: np.ndarray) -> np.ndarray:
+    def _get_camera_centers(
+        self, camera_id: str, frame_indices: np.ndarray
+    ) -> np.ndarray:
         """Return camera centers in world-global space for the given frame indices."""
         sequence_id = self.sequence_id
         camera_sensor = self.sequence_camera_sensors[sequence_id][camera_id]
@@ -567,7 +698,10 @@ class NCoreDataset(torch.utils.data.Dataset):
             return self._n_train_frames
 
         # Validation: count validation frames across all cameras
-        return sum(len(self.camera_val_frame_indices[camera_id]) for camera_id in self.camera_ids)
+        return sum(
+            len(self.camera_val_frame_indices[camera_id])
+            for camera_id in self.camera_ids
+        )
 
     def _transform_poses_to_world_global(
         self,
@@ -582,7 +716,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         Supports both singular (4,4) and batched (N,4,4) input poses.
         """
 
-        T_poses_world_global = T_world_to_world_global @ T_poses_world.reshape((-1, 4, 4))  # (N,4,4)
+        T_poses_world_global = T_world_to_world_global @ T_poses_world.reshape(
+            (-1, 4, 4)
+        )  # (N,4,4)
 
         return T_poses_world_global.squeeze()
 
@@ -614,7 +750,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         frame_timestamp_us = camera_sensor.get_frame_timestamp_us(camera_frame_index)
         return float((frame_timestamp_us - self.first_frame_timestamp_us) / 1000.0)
 
-    def _decode_jpeg_bytes(self, encoded: bytes, target_width: int, target_height: int) -> np.ndarray:
+    def _decode_jpeg_bytes(
+        self, encoded: bytes, target_width: int, target_height: int
+    ) -> np.ndarray:
         """Decode JPEG bytes with simplejpeg, applying downscale during decode via min_width/min_height.
 
         Args:
@@ -652,7 +790,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         Returns:
             Decoded RGB image as uint8 numpy array at the target (downsampled) resolution.
         """
-        camera_model = self.sequence_camera_models[self.sequence_id][camera_sensor.sensor_id]
+        camera_model = self.sequence_camera_models[self.sequence_id][
+            camera_sensor.sensor_id
+        ]
         target_w = int(camera_model.resolution[0].item())
         target_h = int(camera_model.resolution[1].item())
 
@@ -669,7 +809,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         # PIL fallback: full-resolution decode + optional cv2 resize
         frame_image_array = camera_sensor.get_frame_image_array(frame_index)
         if self.downsample < 1.0:
-            frame_image_array = cv2.resize(frame_image_array, (target_w, target_h), interpolation=cv2.INTER_AREA)
+            frame_image_array = cv2.resize(
+                frame_image_array, (target_w, target_h), interpolation=cv2.INTER_AREA
+            )
         return frame_image_array
 
     @torch.cuda.nvtx.range("ncore_dataset::_getitem")
@@ -701,7 +843,9 @@ class NCoreDataset(torch.utils.data.Dataset):
 
                 camera_sensor = self.sequence_camera_sensors[sequence_id][camera_id]
                 camera_model = self.sequence_camera_models[sequence_id][camera_id]
-                camera_all_pixels = self.sequence_cameras_all_pixels[sequence_id][camera_id]
+                camera_all_pixels = self.sequence_cameras_all_pixels[sequence_id][
+                    camera_id
+                ]
 
                 # Get pre-computed training frame list for unbiased sampling
                 train_frames = self.camera_train_frame_indices[camera_id]
@@ -714,10 +858,14 @@ class NCoreDataset(torch.utils.data.Dataset):
                 camera_frame_index = train_frames[closest_idx]
 
                 # Compact, 0-based, contiguous training frame index (camera-blocked)
-                global_frame_idx = self.camera_linear_start_frame_indices[camera_id] + closest_idx
+                global_frame_idx = (
+                    self.camera_linear_start_frame_indices[camera_id] + closest_idx
+                )
 
                 # Decode image (with accelerated JPEG decoding + downscaling if available)
-                frame_image_array = self._decode_image(camera_sensor, camera_frame_index)
+                frame_image_array = self._decode_image(
+                    camera_sensor, camera_frame_index
+                )
 
                 # camera_model.resolution is already scaled; get target dimensions from it
                 w = int(camera_model.resolution[0].item())
@@ -726,14 +874,21 @@ class NCoreDataset(torch.utils.data.Dataset):
                 # Sample ALL pixels from the image (full image training)
                 pixel_samples = camera_all_pixels
                 labels.rgb = to_torch(
-                    frame_image_array[pixel_samples[:, 1], pixel_samples[:, 0]].astype(np.float32) / 255.0,
+                    frame_image_array[pixel_samples[:, 1], pixel_samples[:, 0]].astype(
+                        np.float32
+                    )
+                    / 255.0,
                     device="cpu",
                 )
 
                 # Get start/end poses in world-global frame (renderer handles shutter interpolation)
-                T_sensor_startend = self._get_start_end_poses_world_global(camera_sensor, camera_frame_index)
+                T_sensor_startend = self._get_start_end_poses_world_global(
+                    camera_sensor, camera_frame_index
+                )
 
-            frame_time_ms = self._compute_frame_time_ms(camera_sensor, camera_frame_index)
+            frame_time_ms = self._compute_frame_time_ms(
+                camera_sensor, camera_frame_index
+            )
             camera_index = self.camera_ids.index(sampled_camera_id)
 
             sample |= {
@@ -769,14 +924,18 @@ class NCoreDataset(torch.utils.data.Dataset):
 
                 camera_sensor = self.sequence_camera_sensors[sequence_id][camera_id]
                 camera_model = self.sequence_camera_models[sequence_id][camera_id]
-                camera_pixels_subsampled = self.sequence_cameras_pixels_subsample[sequence_id][camera_id]
+                camera_pixels_subsampled = self.sequence_cameras_pixels_subsample[
+                    sequence_id
+                ][camera_id]
 
                 # determine frame of current camera (from validation frame list)
                 val_frame_list_idx = idx - run_frames
                 camera_frame_index = val_frames_in_range[val_frame_list_idx]
 
                 # Decode image (with accelerated JPEG decoding + downscaling if available)
-                frame_image_array = self._decode_image(camera_sensor, camera_frame_index)
+                frame_image_array = self._decode_image(
+                    camera_sensor, camera_frame_index
+                )
 
                 # camera_model.resolution is already scaled, so get target dimensions from it
                 w = int(camera_model.resolution[0].item())
@@ -784,35 +943,48 @@ class NCoreDataset(torch.utils.data.Dataset):
 
                 # sample image colors at pixel centers
                 rgb = (
-                    frame_image_array[camera_pixels_subsampled[:, 1], camera_pixels_subsampled[:, 0]].astype(np.float32)
+                    frame_image_array[
+                        camera_pixels_subsampled[:, 1], camera_pixels_subsampled[:, 0]
+                    ].astype(np.float32)
                     / 255.0
                 )
 
                 # sample valid pixel mask
-                frame_valid_pixel_mask = self.sequence_cameras_frame_valid_pixels_masks[sequence_id][camera_id][
-                    camera_frame_index
-                ]
+                frame_valid_pixel_mask = self.sequence_cameras_frame_valid_pixels_masks[
+                    sequence_id
+                ][camera_id][camera_frame_index]
 
                 if self.downsample < 1.0:
                     frame_valid_pixel_mask = cv2.resize(
-                        frame_valid_pixel_mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST
+                        frame_valid_pixel_mask.astype(np.uint8),
+                        (w, h),
+                        interpolation=cv2.INTER_NEAREST,
                     ).astype(bool)
 
-                valid = frame_valid_pixel_mask[camera_pixels_subsampled[:, 1], camera_pixels_subsampled[:, 0]]
+                valid = frame_valid_pixel_mask[
+                    camera_pixels_subsampled[:, 1], camera_pixels_subsampled[:, 0]
+                ]
 
                 # Get start/end poses in world-global frame (renderer handles shutter interpolation)
-                T_sensor_startend = self._get_start_end_poses_world_global(camera_sensor, camera_frame_index)
+                T_sensor_startend = self._get_start_end_poses_world_global(
+                    camera_sensor, camera_frame_index
+                )
 
                 # Get validation image dimensions (may differ from training due to subsampling)
                 if self.n_val_image_subsample > 1:
                     w = w // self.n_val_image_subsample
                     h = h // self.n_val_image_subsample
 
-                frame_time_ms = self._compute_frame_time_ms(camera_sensor, camera_frame_index)
+                frame_time_ms = self._compute_frame_time_ms(
+                    camera_sensor, camera_frame_index
+                )
                 camera_index = self.camera_ids.index(camera_id)
 
                 return NCoreBatch(
-                    labels=Labels(rgb=to_torch(rgb, device="cpu"), valid=to_torch(valid, device="cpu")),
+                    labels=Labels(
+                        rgb=to_torch(rgb, device="cpu"),
+                        valid=to_torch(valid, device="cpu"),
+                    ),
                     T_camera_to_world=to_torch(T_sensor_startend[0], device="cpu"),
                     T_camera_to_world_end=to_torch(T_sensor_startend[1], device="cpu"),
                     w=w,
@@ -827,7 +999,9 @@ class NCoreDataset(torch.utils.data.Dataset):
 
             raise IndexError(f"Out of range validation sample {idx}")
 
-    def _sensor_ids_to_unique_ids(self, input_sensor_ids: list[str], sensor_type: str) -> Generator[str, None, None]:
+    def _sensor_ids_to_unique_ids(
+        self, input_sensor_ids: list[str], sensor_type: str
+    ) -> Generator[str, None, None]:
         """Converts logical or unique sensor ids to the corresponding set of unique ids for a certain sensor type.
         Valid unique ids are provided as is, logical sensor ids are expanded to the corresponding unique ids.
         Raises KeyError if input sensor was not found"""
@@ -895,9 +1069,9 @@ class NCoreDataset(torch.utils.data.Dataset):
         for lidar_id in lidar_ids:
             lidar_sensor = self.sequence_lidar_sensors[sequence_id][lidar_id]
 
-            for lidar_frame_index in self.time_range_us.cover_range(lidar_sensor.get_frames_timestamps_us())[
-                ::step_frame
-            ]:
+            for lidar_frame_index in self.time_range_us.cover_range(
+                lidar_sensor.get_frames_timestamps_us()
+            )[::step_frame]:
                 # Load point cloud via compat API
                 pc = lidar_sensor.get_frame_point_cloud(
                     frame_index=lidar_frame_index,
@@ -905,17 +1079,25 @@ class NCoreDataset(torch.utils.data.Dataset):
                     with_start_points=True,
                     return_index=0,
                 )
-                assert pc.xyz_m_start is not None, "Expected start points from motion-compensated point cloud"
+                assert (
+                    pc.xyz_m_start is not None
+                ), "Expected start points from motion-compensated point cloud"
                 xyz_s = pc.xyz_m_start
                 xyz_e = pc.xyz_m_end
 
                 # load point color, if available
-                if lidar_sensor.has_frame_generic_data(lidar_frame_index, self.lidar_color_generic_data_name):
-                    color = lidar_sensor.get_frame_generic_data(lidar_frame_index, self.lidar_color_generic_data_name)
+                if lidar_sensor.has_frame_generic_data(
+                    lidar_frame_index, self.lidar_color_generic_data_name
+                ):
+                    color = lidar_sensor.get_frame_generic_data(
+                        lidar_frame_index, self.lidar_color_generic_data_name
+                    )
                     assert (
                         color.shape == xyz_s.shape
                     ), "Color data length does not match point cloud length (expecting 3-channel RGB color per point)"
-                    assert color.dtype == np.uint8, "Expected color data in uint8 format"
+                    assert (
+                        color.dtype == np.uint8
+                    ), "Expected color data in uint8 format"
                 else:
                     color = None
 
@@ -923,8 +1105,12 @@ class NCoreDataset(torch.utils.data.Dataset):
                 point_filter = ...
                 if non_dynamic_points_only:
                     # filter out dynamic points if dynamic_flag is available via generic data
-                    if lidar_sensor.has_frame_generic_data(lidar_frame_index, "dynamic_flag"):
-                        dynamic_flags = lidar_sensor.get_frame_generic_data(lidar_frame_index, "dynamic_flag")
+                    if lidar_sensor.has_frame_generic_data(
+                        lidar_frame_index, "dynamic_flag"
+                    ):
+                        dynamic_flags = lidar_sensor.get_frame_generic_data(
+                            lidar_frame_index, "dynamic_flag"
+                        )
                         point_filter = dynamic_flags != 1  # 1 ~ DYNAMIC
 
                 xyz_s = xyz_s[point_filter]
@@ -938,8 +1124,14 @@ class NCoreDataset(torch.utils.data.Dataset):
                     self.T_world_to_world_global,
                 )
 
-                xyz_s = (T_sensor_world_global[:3, :3] @ xyz_s.transpose() + T_sensor_world_global[:3, 3:4]).transpose()
-                xyz_e = (T_sensor_world_global[:3, :3] @ xyz_e.transpose() + T_sensor_world_global[:3, 3:4]).transpose()
+                xyz_s = (
+                    T_sensor_world_global[:3, :3] @ xyz_s.transpose()
+                    + T_sensor_world_global[:3, 3:4]
+                ).transpose()
+                xyz_e = (
+                    T_sensor_world_global[:3, :3] @ xyz_e.transpose()
+                    + T_sensor_world_global[:3, 3:4]
+                ).transpose()
 
                 yield PointCloud(
                     xyz_start=to_torch(xyz_s, device="cpu"),

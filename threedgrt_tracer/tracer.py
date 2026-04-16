@@ -65,8 +65,17 @@ class Tracer:
             sph_degree,
             min_transmittance,
         ):
-            particle_density = torch.concat([mog_pos, mog_dns, mog_rot, mog_scl, torch.zeros_like(mog_dns)], dim=1)
-            ray_radiance, ray_density, ray_hit_distance, ray_normals, hits_count, mog_visibility = tracer_wrapper.trace(
+            particle_density = torch.concat(
+                [mog_pos, mog_dns, mog_rot, mog_scl, torch.zeros_like(mog_dns)], dim=1
+            )
+            (
+                ray_radiance,
+                ray_density,
+                ray_hit_distance,
+                ray_normals,
+                hits_count,
+                mog_visibility,
+            ) = tracer_wrapper.trace(
                 frame_id,
                 ray_to_world,
                 ray_ori,
@@ -172,8 +181,12 @@ class Tracer:
         self.conf = conf
         self.num_update_bvh = 0
 
-        logger.info(f'🔆 Creating Optix tracing pipeline.. Using CUDA path: "{torch.utils.cpp_extension.CUDA_HOME}"')
-        torch.zeros(1, device=self.device)  # Create a dummy tensor to force cuda context init
+        logger.info(
+            f'🔆 Creating Optix tracing pipeline.. Using CUDA path: "{torch.utils.cpp_extension.CUDA_HOME}"'
+        )
+        torch.zeros(
+            1, device=self.device
+        )  # Create a dummy tensor to force cuda context init
         load_3dgrt_plugin(conf)
 
         self.tracer_wrapper = _3dgrt_plugin.OptixTracer(
@@ -190,7 +203,9 @@ class Tracer:
             self.conf.render.enable_hitcounts,
         )
 
-        self.frame_timer = CudaTimer() if self.conf.render.enable_kernel_timings else None
+        self.frame_timer = (
+            CudaTimer() if self.conf.render.enable_kernel_timings else None
+        )
         self.timings = {}
 
     def build_acc(self, gaussians, rebuild=True):
@@ -205,9 +220,13 @@ class Tracer:
             )
             self.tracer_wrapper.build_bvh(
                 gaussians.positions.view(-1, 3).contiguous(),
-                gaussians.rotation_activation(gaussians.rotation).view(-1, 4).contiguous(),
+                gaussians.rotation_activation(gaussians.rotation)
+                .view(-1, 4)
+                .contiguous(),
                 gaussians.scale_activation(gaussians.scale).view(-1, 3).contiguous(),
-                gaussians.density_activation(gaussians.density).view(-1, 1).contiguous(),
+                gaussians.density_activation(gaussians.density)
+                .view(-1, 1)
+                .contiguous(),
                 rebuild_bvh,
                 allow_bvh_update,
             )
@@ -220,7 +239,14 @@ class Tracer:
             if self.frame_timer is not None:
                 self.frame_timer.start()
 
-            (pred_rgb, pred_opacity, pred_dist, pred_normals, hits_count, mog_visibility) = Tracer._Autograd.apply(
+            (
+                pred_rgb,
+                pred_opacity,
+                pred_dist,
+                pred_normals,
+                hits_count,
+                mog_visibility,
+            ) = Tracer._Autograd.apply(
                 self.tracer_wrapper,
                 frame_id,
                 gpu_batch.T_to_world.contiguous(),
@@ -240,7 +266,11 @@ class Tracer:
                 self.frame_timer.end()
 
             pred_rgb, pred_opacity = gaussians.background(
-                gpu_batch.T_to_world.contiguous(), gpu_batch.rays_dir.contiguous(), pred_rgb, pred_opacity, train
+                gpu_batch.T_to_world.contiguous(),
+                gpu_batch.rays_dir.contiguous(),
+                pred_rgb,
+                pred_opacity,
+                train,
             )
 
         if self.frame_timer is not None:
@@ -252,6 +282,8 @@ class Tracer:
             "pred_dist": pred_dist,
             "pred_normals": torch.nn.functional.normalize(pred_normals, dim=3),
             "hits_count": hits_count,
-            "frame_time_ms": self.frame_timer.timing() if self.frame_timer is not None else 0.0,
+            "frame_time_ms": (
+                self.frame_timer.timing() if self.frame_timer is not None else 0.0
+            ),
             "mog_visibility": mog_visibility,
         }

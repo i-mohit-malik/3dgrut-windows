@@ -24,8 +24,17 @@ def join_gaussians(*gaussians):
     i.e.: max_sh_degree, n_active_features and scene_extent.
     """
     main_gaussian = gaussians[0]
-    composition = MixtureOfGaussians(conf=main_gaussian.conf, scene_extent=main_gaussian.scene_extent)
-    fields = ["positions", "rotation", "scale", "density", "features_albedo", "features_specular"]
+    composition = MixtureOfGaussians(
+        conf=main_gaussian.conf, scene_extent=main_gaussian.scene_extent
+    )
+    fields = [
+        "positions",
+        "rotation",
+        "scale",
+        "density",
+        "features_albedo",
+        "features_specular",
+    ]
     concatenated_fields = {}
 
     for field in fields:

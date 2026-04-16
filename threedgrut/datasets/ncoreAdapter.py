@@ -69,7 +69,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
         # Keys: worker_id -> dict[(camera_id, w, h) -> (rays_ori, rays_dir, pixel_coords)]
         self._worker_gpu_cache: dict = {}
 
-    def _lazy_worker_gpu_cache(self) -> dict[tuple[str, int, int], tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+    def _lazy_worker_gpu_cache(
+        self,
+    ) -> dict[tuple[str, int, int], tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
         """Lazily create and cache camera-space rays + pixel coords on GPU for the current worker.
 
         Following the same pattern as COLMAP's _lazy_worker_intrinsics_cache (dataset_colmap.py:292).
@@ -81,31 +83,53 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
         worker_id = get_worker_id()
 
         if worker_id not in self._worker_gpu_cache:
-            cache: dict[tuple[str, int, int], tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = {}
+            cache: dict[
+                tuple[str, int, int], tuple[torch.Tensor, torch.Tensor, torch.Tensor]
+            ] = {}
 
             for sequence_id in self.sequence_cameras_all_rays:
-                for camera_id, rays_np in self.sequence_cameras_all_rays[sequence_id].items():
+                for camera_id, rays_np in self.sequence_cameras_all_rays[
+                    sequence_id
+                ].items():
                     # rays_np: (H, W, 3) camera-space ray directions (pre-computed at init)
                     h_full, w_full = rays_np.shape[:2]
-                    rays_dir = torch.from_numpy(rays_np).to(dtype=torch.float32, device=self.device, non_blocking=True)
+                    rays_dir = torch.from_numpy(rays_np).to(
+                        dtype=torch.float32, device=self.device, non_blocking=True
+                    )
                     rays_ori = torch.zeros_like(rays_dir)  # Intrinsic origin at (0,0,0)
-                    pixel_coords = create_pixel_coords(w_full, h_full, device=self.device)  # (1, H, W, 2)
-                    cache[(camera_id, w_full, h_full)] = (rays_ori, rays_dir, pixel_coords)
+                    pixel_coords = create_pixel_coords(
+                        w_full, h_full, device=self.device
+                    )  # (1, H, W, 2)
+                    cache[(camera_id, w_full, h_full)] = (
+                        rays_ori,
+                        rays_dir,
+                        pixel_coords,
+                    )
 
                 # Also cache subsampled rays for validation (when n_val_image_subsample > 1)
                 if self.n_val_image_subsample > 1:
-                    for camera_id, rays_sub_np in self.sequence_cameras_rays_subsample[sequence_id].items():
-                        camera_model = self.sequence_camera_models[sequence_id][camera_id]
+                    for camera_id, rays_sub_np in self.sequence_cameras_rays_subsample[
+                        sequence_id
+                    ].items():
+                        camera_model = self.sequence_camera_models[sequence_id][
+                            camera_id
+                        ]
                         w_full = int(camera_model.resolution[0].item())
                         h_full = int(camera_model.resolution[1].item())
                         w_sub = w_full // self.n_val_image_subsample
                         h_sub = h_full // self.n_val_image_subsample
-                        rays_dir = torch.from_numpy(rays_sub_np.reshape(h_sub, w_sub, 3)).to(
-                            dtype=torch.float32, device=self.device, non_blocking=True
-                        )
+                        rays_dir = torch.from_numpy(
+                            rays_sub_np.reshape(h_sub, w_sub, 3)
+                        ).to(dtype=torch.float32, device=self.device, non_blocking=True)
                         rays_ori = torch.zeros_like(rays_dir)
-                        pixel_coords = create_pixel_coords(w_sub, h_sub, device=self.device)
-                        cache[(camera_id, w_sub, h_sub)] = (rays_ori, rays_dir, pixel_coords)
+                        pixel_coords = create_pixel_coords(
+                            w_sub, h_sub, device=self.device
+                        )
+                        cache[(camera_id, w_sub, h_sub)] = (
+                            rays_ori,
+                            rays_dir,
+                            pixel_coords,
+                        )
 
             self._worker_gpu_cache[worker_id] = cache
 
@@ -222,7 +246,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
             num_frames = camera_frame_range.stop - camera_frame_range.start
             frame_step = max(1, num_frames // max_frames_per_camera)
 
-            for frame_idx in range(camera_frame_range.start, camera_frame_range.stop, frame_step):
+            for frame_idx in range(
+                camera_frame_range.start, camera_frame_range.stop, frame_step
+            ):
                 try:
                     # Get camera pose (sensor-to-world transformation)
                     T_sensor_to_world_flat = camera_sensor.get_frames_T_source_target(
@@ -238,14 +264,18 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
                         T_sensor_to_world = T_sensor_to_world_flat
 
                     # Convert NCore pose to world-global space
-                    T_sensor_to_world_global_batch = self._transform_poses_to_world_global(
-                        T_sensor_to_world[None, :, :], self.T_world_to_world_global
+                    T_sensor_to_world_global_batch = (
+                        self._transform_poses_to_world_global(
+                            T_sensor_to_world[None, :, :], self.T_world_to_world_global
+                        )
                     )
                     # Ensure we have a 4x4 matrix
                     if T_sensor_to_world_global_batch.ndim == 3:
                         T_sensor_to_world_global = T_sensor_to_world_global_batch[0]
                     elif T_sensor_to_world_global_batch.ndim == 2:
-                        T_sensor_to_world_global = T_sensor_to_world_global_batch.reshape(4, 4)
+                        T_sensor_to_world_global = (
+                            T_sensor_to_world_global_batch.reshape(4, 4)
+                        )
                     else:
                         T_sensor_to_world_global = T_sensor_to_world_global_batch
 
@@ -266,7 +296,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
                     # Get image (subsampled for visualization)
                     frame_image = camera_sensor.get_frame_image_array(frame_idx)
                     if self.n_val_image_subsample > 1:
-                        frame_image = cv2.resize(frame_image, (w_viz, h_viz), interpolation=cv2.INTER_AREA)
+                        frame_image = cv2.resize(
+                            frame_image, (w_viz, h_viz), interpolation=cv2.INTER_AREA
+                        )
                     rgb_img = frame_image.astype(np.float32) / 255.0
 
                     cam_list.append(
@@ -305,8 +337,16 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
             camera_id = camera_id[0]
 
         # --- Resolve image dimensions -------------------------------------------
-        h = batch["h"][0] if isinstance(batch["h"], (list, torch.Tensor)) else batch["h"]
-        w = batch["w"][0] if isinstance(batch["w"], (list, torch.Tensor)) else batch["w"]
+        h = (
+            batch["h"][0]
+            if isinstance(batch["h"], (list, torch.Tensor))
+            else batch["h"]
+        )
+        w = (
+            batch["w"][0]
+            if isinstance(batch["w"], (list, torch.Tensor))
+            else batch["w"]
+        )
         h, w = int(h), int(w)
 
         # --- Look up cached camera-space rays on GPU (no CPU->GPU transfer) -----
@@ -322,7 +362,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
         if T_to_world.ndim == 2:
             T_to_world = T_to_world.unsqueeze(0)
 
-        T_to_world_end = batch["T_camera_to_world_end"].to(self.device, non_blocking=True)
+        T_to_world_end = batch["T_camera_to_world_end"].to(
+            self.device, non_blocking=True
+        )
         if T_to_world_end.ndim == 2:
             T_to_world_end = T_to_world_end.unsqueeze(0)
 
@@ -351,7 +393,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
             batch_dict["rgb_gt"] = rgb_gt
 
         # --- Intrinsics ----------------------------------------------------------
-        intrinsics_result = self._get_camera_model_parameters_for_resolution(camera_id, w, h)
+        intrinsics_result = self._get_camera_model_parameters_for_resolution(
+            camera_id, w, h
+        )
         if intrinsics_result is not None:
             intrinsics_params, model_type_name = intrinsics_result
             batch_dict[f"intrinsics_{model_type_name}"] = intrinsics_params
@@ -359,14 +403,24 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
         # --- Frame / camera indices (PPISP post-processing) ----------------------
         if "frame_idx" in batch:
             frame_idx = batch["frame_idx"]
-            batch_dict["frame_idx"] = frame_idx[0].item() if isinstance(frame_idx, torch.Tensor) else int(frame_idx)
+            batch_dict["frame_idx"] = (
+                frame_idx[0].item()
+                if isinstance(frame_idx, torch.Tensor)
+                else int(frame_idx)
+            )
         if "camera_idx" in batch:
             camera_idx = batch["camera_idx"]
-            batch_dict["camera_idx"] = camera_idx[0].item() if isinstance(camera_idx, torch.Tensor) else int(camera_idx)
+            batch_dict["camera_idx"] = (
+                camera_idx[0].item()
+                if isinstance(camera_idx, torch.Tensor)
+                else int(camera_idx)
+            )
 
         return Batch(**batch_dict)
 
-    def _get_camera_model_parameters_for_resolution(self, camera_id, render_w, render_h):
+    def _get_camera_model_parameters_for_resolution(
+        self, camera_id, render_w, render_h
+    ):
         """
         Extract camera model parameters scaled to the render resolution.
 
@@ -402,7 +456,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
             )
 
             # Use shutter type from camera parameters (renderer handles interpolation natively)
-            logger.info(f"[Shutter] Camera {camera_id}: shutter_type = {scaled_params.shutter_type.name}")
+            logger.info(
+                f"[Shutter] Camera {camera_id}: shutter_type = {scaled_params.shutter_type.name}"
+            )
 
             # Build parameter dict from the properly-scaled NCore parameters.
             # Distortion coefficients are resolution-independent and preserved through transform().
@@ -443,7 +499,9 @@ class NCoreDatasetAdapter(NCoreDataset, BoundedMultiViewDataset, DatasetVisualiz
                 )
                 return None
 
-            logger.info(f"[Distortion] Camera {camera_id}: Using NCore native lens distortion parameters")
+            logger.info(
+                f"[Distortion] Camera {camera_id}: Using NCore native lens distortion parameters"
+            )
 
             # Cache for future use
             model_type_name = type(scaled_params).__name__

@@ -33,7 +33,9 @@ def make(name: str, config):
         case "skip-background":
             return SkipBackground(config=config)
         case _:
-            raise ValueError(f"background {name} not supported, choice must be in [background-color, skip-background]")
+            raise ValueError(
+                f"background {name} not supported, choice must be in [background-color, skip-background]"
+            )
 
 
 class BaseBackground(ABC, torch.nn.Module):
@@ -80,7 +82,9 @@ class BackgroundColor(BaseBackground):
     @torch.cuda.nvtx.range("background_color.forward")
     def forward(self, ray_to_world, rays_d, rgb, opacity, train: bool):
         color = self.color
-        if self.background_color_type == "random":  # only use random color when training
+        if (
+            self.background_color_type == "random"
+        ):  # only use random color when training
             if train:
                 # NOTE: this uses random color PER PIXEL, other codebases use constant random
                 color = torch.rand_like(rays_d, dtype=torch.float32, device=self.device)

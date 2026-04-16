@@ -26,7 +26,9 @@ from threedgrut.export import NuRecExporter
 from threedgrut.model.model import MixtureOfGaussians
 
 # Set up logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 
@@ -52,7 +54,9 @@ def main():
     parser = argparse.ArgumentParser(description="Convert PLY to USDZ")
     parser.add_argument("input_file", type=str, help="Input PLY file path")
     parser.add_argument(
-        "--output_file", type=str, help="Output USDZ file path (defaults to input file path with .usdz extension)"
+        "--output_file",
+        type=str,
+        help="Output USDZ file path (defaults to input file path with .usdz extension)",
     )
 
     args = parser.parse_args()

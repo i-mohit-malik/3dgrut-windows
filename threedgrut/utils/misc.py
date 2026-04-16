@@ -27,7 +27,9 @@ OmegaConf.register_new_resolver("div", lambda a, b: a / b)
 OmegaConf.register_new_resolver("eq", lambda a, b: a == b)
 
 
-def to_torch(data: npt.NDArray, device: str, dtype: Optional[torch.dtype] = None) -> torch.Tensor:
+def to_torch(
+    data: npt.NDArray, device: str, dtype: Optional[torch.dtype] = None
+) -> torch.Tensor:
     """Converts a numpy array to a torch tensor on target device with optional type-casting"""
     return torch.from_numpy(data).to(device=device, dtype=dtype)
 
@@ -65,7 +67,9 @@ def get_activation_function(activation_function: str, inverse=False) -> Callable
 
 
 def quaternion_to_so3(r):
-    norm = torch.sqrt(r[:, 0] * r[:, 0] + r[:, 1] * r[:, 1] + r[:, 2] * r[:, 2] + r[:, 3] * r[:, 3])
+    norm = torch.sqrt(
+        r[:, 0] * r[:, 0] + r[:, 1] * r[:, 1] + r[:, 2] * r[:, 2] + r[:, 3] * r[:, 3]
+    )
 
     q = r / norm[:, None]
 
@@ -104,7 +108,10 @@ def skip_scheduler(type=""):
     return helper
 
 
-SCHEDULER_DICT: dict[str, Callable] = {"exp": exponential_scheduler, "skip": skip_scheduler}
+SCHEDULER_DICT: dict[str, Callable] = {
+    "exp": exponential_scheduler,
+    "skip": skip_scheduler,
+}
 
 
 def get_scheduler(scheduler: str) -> Callable:
@@ -160,7 +167,9 @@ def create_summary_writer(conf, object_name, out_dir, experiment_name, use_wandb
 
 
 @torch.no_grad()
-def _multinomial_sample(probabilities: torch.Tensor, n: int, replacement: bool = True) -> torch.Tensor:
+def _multinomial_sample(
+    probabilities: torch.Tensor, n: int, replacement: bool = True
+) -> torch.Tensor:
     """Sample from a distribution using torch.multinomial or numpy.random.choice.
 
 
@@ -178,7 +187,9 @@ def _multinomial_sample(probabilities: torch.Tensor, n: int, replacement: bool =
         Tensor: A 1D tensor of sampled indices.
     """
 
-    assert len(probabilities.size()) == 1, "_multinomial_sample expects a flat tensor as input"
+    assert (
+        len(probabilities.size()) == 1
+    ), "_multinomial_sample expects a flat tensor as input"
     num_elements = probabilities.size(0)
 
     if num_elements <= 2**24:
@@ -188,7 +199,9 @@ def _multinomial_sample(probabilities: torch.Tensor, n: int, replacement: bool =
         # Fallback to numpy.random.choice for larger element spaces
         weights = probabilities / probabilities.sum()
         weights_np = weights.detach().cpu().numpy()
-        sampled_idxs_np = np.random.choice(num_elements, size=n, p=weights_np, replace=replacement)
+        sampled_idxs_np = np.random.choice(
+            num_elements, size=n, p=weights_np, replace=replacement
+        )
         sampled_idxs = torch.from_numpy(sampled_idxs_np)
 
         # Return the sampled indices on the original device

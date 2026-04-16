@@ -136,10 +136,14 @@ def serialize_nurec_usd(
     matrix_op.Set(Gf.Matrix4d(*corrected_matrix.flatten()))
 
     # Define nurec volume properties
-    gauss_prim.CreateAttribute("omni:nurec:isNuRecVolume", Sdf.ValueTypeNames.Bool).Set(True)
+    gauss_prim.CreateAttribute("omni:nurec:isNuRecVolume", Sdf.ValueTypeNames.Bool).Set(
+        True
+    )
 
     # Enable transform of UsdVol::Volume to take effect
-    gauss_prim.CreateAttribute("omni:nurec:useProxyTransform", Sdf.ValueTypeNames.Bool).Set(False)
+    gauss_prim.CreateAttribute(
+        "omni:nurec:useProxyTransform", Sdf.ValueTypeNames.Bool
+    ).Set(False)
 
     # Define field assets and link to volumetric Gaussians prim
     density_field_path = gauss_path + "/density_field"
@@ -147,44 +151,64 @@ def serialize_nurec_usd(
     gauss_volume.CreateFieldRelationship("density", density_field_path)
 
     emissive_color_field_path = gauss_path + "/emissive_color_field"
-    emissive_color_field = stage.DefinePrim(emissive_color_field_path, "OmniNuRecFieldAsset")
+    emissive_color_field = stage.DefinePrim(
+        emissive_color_field_path, "OmniNuRecFieldAsset"
+    )
     gauss_volume.CreateFieldRelationship("emissiveColor", emissive_color_field_path)
 
     # Set file paths for field assets
     nurec_relative_path = "./" + model_file.filename
-    density_field.CreateAttribute("filePath", Sdf.ValueTypeNames.Asset).Set(nurec_relative_path)
+    density_field.CreateAttribute("filePath", Sdf.ValueTypeNames.Asset).Set(
+        nurec_relative_path
+    )
     density_field.CreateAttribute("fieldName", Sdf.ValueTypeNames.Token).Set("density")
-    density_field.CreateAttribute("fieldDataType", Sdf.ValueTypeNames.Token).Set("float")
+    density_field.CreateAttribute("fieldDataType", Sdf.ValueTypeNames.Token).Set(
+        "float"
+    )
     density_field.CreateAttribute("fieldRole", Sdf.ValueTypeNames.Token).Set("density")
 
-    emissive_color_field.CreateAttribute("filePath", Sdf.ValueTypeNames.Asset).Set(nurec_relative_path)
-    emissive_color_field.CreateAttribute("fieldName", Sdf.ValueTypeNames.Token).Set("emissiveColor")
-    emissive_color_field.CreateAttribute("fieldDataType", Sdf.ValueTypeNames.Token).Set("float3")
-    emissive_color_field.CreateAttribute("fieldRole", Sdf.ValueTypeNames.Token).Set("emissiveColor")
+    emissive_color_field.CreateAttribute("filePath", Sdf.ValueTypeNames.Asset).Set(
+        nurec_relative_path
+    )
+    emissive_color_field.CreateAttribute("fieldName", Sdf.ValueTypeNames.Token).Set(
+        "emissiveColor"
+    )
+    emissive_color_field.CreateAttribute("fieldDataType", Sdf.ValueTypeNames.Token).Set(
+        "float3"
+    )
+    emissive_color_field.CreateAttribute("fieldRole", Sdf.ValueTypeNames.Token).Set(
+        "emissiveColor"
+    )
 
     # Set identity color correction matrix
-    emissive_color_field.CreateAttribute("omni:nurec:ccmR", Sdf.ValueTypeNames.Float4).Set(
-        Gf.Vec4f([1.0, 0.0, 0.0, 0.0])
-    )
-    emissive_color_field.CreateAttribute("omni:nurec:ccmG", Sdf.ValueTypeNames.Float4).Set(
-        Gf.Vec4f([0.0, 1.0, 0.0, 0.0])
-    )
-    emissive_color_field.CreateAttribute("omni:nurec:ccmB", Sdf.ValueTypeNames.Float4).Set(
-        Gf.Vec4f([0.0, 0.0, 1.0, 0.0])
-    )
+    emissive_color_field.CreateAttribute(
+        "omni:nurec:ccmR", Sdf.ValueTypeNames.Float4
+    ).Set(Gf.Vec4f([1.0, 0.0, 0.0, 0.0]))
+    emissive_color_field.CreateAttribute(
+        "omni:nurec:ccmG", Sdf.ValueTypeNames.Float4
+    ).Set(Gf.Vec4f([0.0, 1.0, 0.0, 0.0]))
+    emissive_color_field.CreateAttribute(
+        "omni:nurec:ccmB", Sdf.ValueTypeNames.Float4
+    ).Set(Gf.Vec4f([0.0, 0.0, 1.0, 0.0]))
 
     # Set extent and crop boundaries
     gauss_prim.GetAttribute("extent").Set([min_list, max_list])
 
     # Set zero offset
     gauss_offset = [0.0, 0.0, 0.0]
-    gauss_prim.CreateAttribute("omni:nurec:offset", Sdf.ValueTypeNames.Float3).Set(Gf.Vec3d(gauss_offset))
+    gauss_prim.CreateAttribute("omni:nurec:offset", Sdf.ValueTypeNames.Float3).Set(
+        Gf.Vec3d(gauss_offset)
+    )
 
     # Set crop bounds
     min_vec = Gf.Vec3d(min_x, min_y, min_z)
     max_vec = Gf.Vec3d(max_x, max_y, max_z)
-    gauss_prim.CreateAttribute("omni:nurec:crop:minBounds", Sdf.ValueTypeNames.Float3).Set(min_vec)
-    gauss_prim.CreateAttribute("omni:nurec:crop:maxBounds", Sdf.ValueTypeNames.Float3).Set(max_vec)
+    gauss_prim.CreateAttribute(
+        "omni:nurec:crop:minBounds", Sdf.ValueTypeNames.Float3
+    ).Set(min_vec)
+    gauss_prim.CreateAttribute(
+        "omni:nurec:crop:maxBounds", Sdf.ValueTypeNames.Float3
+    ).Set(max_vec)
 
     # Create empty proxy mesh relationship for forward compatibility
     gauss_prim.CreateRelationship("proxy")
@@ -204,12 +228,16 @@ def update_render_settings(stage: Usd.Stage, referenced_layer: Sdf.Layer) -> Non
         return  # Do nothing if render settings are not present in the referenced layer
 
     new_render_settings = referenced_layer.customLayerData["renderSettings"]
-    current_render_settings = stage.GetRootLayer().customLayerData.get("renderSettings", {})
+    current_render_settings = stage.GetRootLayer().customLayerData.get(
+        "renderSettings", {}
+    )
     if current_render_settings is None:
         current_render_settings = {}
 
     current_render_settings.update(new_render_settings)
-    stage.SetMetadataByDictKey("customLayerData", "renderSettings", current_render_settings)
+    stage.SetMetadataByDictKey(
+        "customLayerData", "renderSettings", current_render_settings
+    )
 
 
 def serialize_usd_default_layer(gauss_stage: NamedUSDStage) -> NamedUSDStage:
@@ -242,7 +270,10 @@ def serialize_usd_default_layer(gauss_stage: NamedUSDStage) -> NamedUSDStage:
 
 
 def write_to_usdz(
-    file_path: Path, model_file: NamedSerialized, gauss_usd: NamedUSDStage, default_usd: NamedUSDStage
+    file_path: Path,
+    model_file: NamedSerialized,
+    gauss_usd: NamedUSDStage,
+    default_usd: NamedUSDStage,
 ) -> None:
     """
     Write the USDZ file containing the model data and USD stages.

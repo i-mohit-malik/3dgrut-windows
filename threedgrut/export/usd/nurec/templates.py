@@ -49,37 +49,63 @@ def _fill_state_dict_tensors(
         dtype: Data type to convert to (default: np.float16)
     """
     # Convert data to specified format for efficiency
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.positions"] = positions.astype(dtype).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.rotations"] = rotations.astype(dtype).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.scales"] = scales.astype(dtype).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.densities"] = densities.astype(dtype).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.features_albedo"] = features_albedo.astype(
-        dtype
-    ).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.features_specular"] = features_specular.astype(
-        dtype
-    ).tobytes()
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.positions"] = (
+        positions.astype(dtype).tobytes()
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.rotations"] = (
+        rotations.astype(dtype).tobytes()
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.scales"] = (
+        scales.astype(dtype).tobytes()
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.densities"] = (
+        densities.astype(dtype).tobytes()
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.features_albedo"] = (
+        features_albedo.astype(dtype).tobytes()
+    )
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.features_specular"
+    ] = features_specular.astype(dtype).tobytes()
 
     # Create empty extra_signal tensor
     extra_signal = np.zeros((positions.shape[0], 0), dtype=dtype)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.extra_signal"] = extra_signal.tobytes()
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.extra_signal"
+    ] = extra_signal.tobytes()
 
     # Store n_active_features as binary data (64-bit integer)
     n_active_features_binary = np.array([n_active_features], dtype=np.int64).tobytes()
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.n_active_features"] = n_active_features_binary
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.n_active_features"
+    ] = n_active_features_binary
 
     # Store shapes
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.positions.shape"] = list(positions.shape)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.rotations.shape"] = list(rotations.shape)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.scales.shape"] = list(scales.shape)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.densities.shape"] = list(densities.shape)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.features_albedo.shape"] = list(features_albedo.shape)
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.features_specular.shape"] = list(
-        features_specular.shape
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.positions.shape"] = (
+        list(positions.shape)
     )
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.extra_signal.shape"] = list(extra_signal.shape)
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.rotations.shape"] = (
+        list(rotations.shape)
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.scales.shape"] = (
+        list(scales.shape)
+    )
+    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.densities.shape"] = (
+        list(densities.shape)
+    )
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.features_albedo.shape"
+    ] = list(features_albedo.shape)
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.features_specular.shape"
+    ] = list(features_specular.shape)
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.extra_signal.shape"
+    ] = list(extra_signal.shape)
     # Empty array for scalar value
-    template["nre_data"]["state_dict"][".gaussians_nodes.gaussians.n_active_features.shape"] = []
+    template["nre_data"]["state_dict"][
+        ".gaussians_nodes.gaussians.n_active_features.shape"
+    ] = []
 
 
 def fill_3dgut_template(
@@ -200,8 +226,16 @@ def fill_3dgut_template(
                     "render": {"mode": "kbuffer", "k_buffer_size": k_buffer_size},
                 },
                 "name": "gaussians_primitive",
-                "appearance_embedding": {"name": "skip-appearance", "embedding_dim": 0, "device": "cuda"},
-                "background": {"name": "skip-background", "device": "cuda", "composite_in_linear_space": False},
+                "appearance_embedding": {
+                    "name": "skip-appearance",
+                    "embedding_dim": 0,
+                    "device": "cuda",
+                },
+                "background": {
+                    "name": "skip-background",
+                    "device": "cuda",
+                    "composite_in_linear_space": False,
+                },
             },
             "state_dict": {
                 "._extra_state": {"obj_track_ids": {"gaussians": []}},
@@ -228,7 +262,14 @@ def fill_3dgut_template(
 
     # Fill in the state dict tensors
     _fill_state_dict_tensors(
-        template, positions, rotations, scales, densities, features_albedo, features_specular, n_active_features
+        template,
+        positions,
+        rotations,
+        scales,
+        densities,
+        features_albedo,
+        features_specular,
+        n_active_features,
     )
 
     return template

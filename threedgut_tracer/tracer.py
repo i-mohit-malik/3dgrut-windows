@@ -65,7 +65,9 @@ class SensorPose3DModel:
         self.trans = trans
         self.scale = scale
         self.world_view_transform = (
-            torch.tensor(SensorPose3DModel.__getWorld2View2(R, T, trans, scale)).transpose(0, 1).cpu()
+            torch.tensor(SensorPose3DModel.__getWorld2View2(R, T, trans, scale))
+            .transpose(0, 1)
+            .cpu()
         )
         # self.camera_center = self.world_view_transform.inverse()[3, :3].cpu()
 
@@ -83,7 +85,9 @@ class SensorPose3DModel:
         return np.float32(Rt)
 
     @staticmethod
-    def __so3_matrix_to_quat(R: torch.Tensor | np.ndarray, unbatch: bool = True) -> torch.Tensor:
+    def __so3_matrix_to_quat(
+        R: torch.Tensor | np.ndarray, unbatch: bool = True
+    ) -> torch.Tensor:
         """
         Converts a singe / batch of SO3 rotation matrices (3x3) to unit quaternion representation.
 
@@ -103,7 +107,9 @@ class SensorPose3DModel:
         num_rotations, D1, D2 = R.shape
         assert (D1, D2) == (3, 3), "so3_matrix_to_quat: Input has to be a Bx3x3 tensor."
 
-        decision_matrix = torch.empty((num_rotations, 4), dtype=R.dtype, device=R.device)
+        decision_matrix = torch.empty(
+            (num_rotations, 4), dtype=R.dtype, device=R.device
+        )
         quat = torch.empty((num_rotations, 4), dtype=R.dtype, device=R.device)
 
         decision_matrix[:, :3] = R.diagonal(dim1=1, dim2=2)
@@ -142,9 +148,14 @@ class SensorPose3DModel:
             0, 1
         )  # rotation matrix ("transposed" in current conventions)
         T_world_sensor_quat = SensorPose3DModel.__so3_matrix_to_quat(T_world_sensor_R)
-        T_world_sensor_tquat = torch.hstack([T_world_sensor_t.cpu(), T_world_sensor_quat.cpu()])
+        T_world_sensor_tquat = torch.hstack(
+            [T_world_sensor_t.cpu(), T_world_sensor_quat.cpu()]
+        )
         return SensorPose3D(
-            T_world_sensors=[T_world_sensor_tquat, T_world_sensor_tquat],  # same pose for both timestamps
+            T_world_sensors=[
+                T_world_sensor_tquat,
+                T_world_sensor_tquat,
+            ],  # same pose for both timestamps
             timestamps_us=[0, 1],  # arbitrary timestamps
         )
 
@@ -178,24 +189,28 @@ class Tracer:
 
             ray_time = (
                 torch.ones(
-                    (ray_ori.shape[0], ray_ori.shape[1], ray_ori.shape[2], 1), device=ray_ori.device, dtype=torch.long
+                    (ray_ori.shape[0], ray_ori.shape[1], ray_ori.shape[2], 1),
+                    device=ray_ori.device,
+                    dtype=torch.long,
                 )
                 * sensor_poses.timestamps_us[0]
             )
 
-            ray_radiance_density, ray_hit_distance, ray_hit_count, mog_visibility = tracer_wrapper.trace(
-                frame_id,
-                n_active_features,
-                particle_density,
-                particle_radiance,
-                ray_ori.contiguous(),
-                ray_dir.contiguous(),
-                ray_time.contiguous(),
-                sensor_params,
-                sensor_poses.timestamps_us[0],
-                sensor_poses.timestamps_us[1],
-                sensor_poses.T_world_sensors[0],
-                sensor_poses.T_world_sensors[1],
+            ray_radiance_density, ray_hit_distance, ray_hit_count, mog_visibility = (
+                tracer_wrapper.trace(
+                    frame_id,
+                    n_active_features,
+                    particle_density,
+                    particle_radiance,
+                    ray_ori.contiguous(),
+                    ray_dir.contiguous(),
+                    ray_time.contiguous(),
+                    sensor_params,
+                    sensor_poses.timestamps_us[0],
+                    sensor_poses.timestamps_us[1],
+                    sensor_poses.T_world_sensors[0],
+                    sensor_poses.T_world_sensors[1],
+                )
             )
 
             ctx.save_for_backward(
@@ -287,7 +302,9 @@ class Tracer:
         self.device = "cuda"
         self.conf = conf
 
-        torch.zeros(1, device=self.device)  # Create a dummy tensor to force cuda context init
+        torch.zeros(
+            1, device=self.device
+        )  # Create a dummy tensor to force cuda context init
         load_3dgut_plugin(conf)
 
         self.tracer_wrapper = _3dgut_plugin.SplatRaster(OmegaConf.to_container(conf))
@@ -342,9 +359,13 @@ class Tracer:
             "pred_rgb": pred_rgb,
             "pred_opacity": pred_opacity,
             "pred_dist": pred_dist,
-            "pred_normals": torch.nn.functional.normalize(torch.ones_like(pred_rgb), dim=3),
+            "pred_normals": torch.nn.functional.normalize(
+                torch.ones_like(pred_rgb), dim=3
+            ),
             "hits_count": hits_count,
-            "frame_time_ms": timings["forward_render"] if "forward_render" in timings else 0.0,
+            "frame_time_ms": (
+                timings["forward_render"] if "forward_render" in timings else 0.0
+            ),
             "mog_visibility": mog_visibility,
         }
 
@@ -365,14 +386,26 @@ class Tracer:
         # Convert START pose to quaternion
         T_world_sensor_t_start = torch.from_numpy(T_start).float()
         T_world_sensor_R_start = torch.from_numpy(R_start.transpose()).float()
-        T_world_sensor_quat_start = SensorPose3DModel._SensorPose3DModel__so3_matrix_to_quat(T_world_sensor_R_start)
-        T_world_sensor_tquat_start = torch.hstack([T_world_sensor_t_start.cpu(), T_world_sensor_quat_start.cpu()])
+        T_world_sensor_quat_start = (
+            SensorPose3DModel._SensorPose3DModel__so3_matrix_to_quat(
+                T_world_sensor_R_start
+            )
+        )
+        T_world_sensor_tquat_start = torch.hstack(
+            [T_world_sensor_t_start.cpu(), T_world_sensor_quat_start.cpu()]
+        )
 
         # Convert END pose to quaternion
         T_world_sensor_t_end = torch.from_numpy(T_end).float()
         T_world_sensor_R_end = torch.from_numpy(R_end.transpose()).float()
-        T_world_sensor_quat_end = SensorPose3DModel._SensorPose3DModel__so3_matrix_to_quat(T_world_sensor_R_end)
-        T_world_sensor_tquat_end = torch.hstack([T_world_sensor_t_end.cpu(), T_world_sensor_quat_end.cpu()])
+        T_world_sensor_quat_end = (
+            SensorPose3DModel._SensorPose3DModel__so3_matrix_to_quat(
+                T_world_sensor_R_end
+            )
+        )
+        T_world_sensor_tquat_end = torch.hstack(
+            [T_world_sensor_t_end.cpu(), T_world_sensor_quat_end.cpu()]
+        )
 
         return SensorPose3D(
             T_world_sensors=[T_world_sensor_tquat_start, T_world_sensor_tquat_end],
@@ -390,7 +423,11 @@ class Tracer:
         }
 
         # Check if rays are already in world space (rolling shutter with per-pixel poses)
-        rays_in_world_space = gpu_batch.rays_in_world_space if hasattr(gpu_batch, "rays_in_world_space") else False
+        rays_in_world_space = (
+            gpu_batch.rays_in_world_space
+            if hasattr(gpu_batch, "rays_in_world_space")
+            else False
+        )
 
         if rays_in_world_space:
             # Rays are already in world space with correct per-pixel poses baked in
@@ -412,7 +449,9 @@ class Tracer:
 
             # Helper function to convert pose to world-to-camera parameters
             def pose_to_world_to_camera(pose):
-                C2W = np.concatenate((pose[:3, :4].cpu().detach().numpy(), np.zeros((1, 4))))
+                C2W = np.concatenate(
+                    (pose[:3, :4].cpu().detach().numpy(), np.zeros((1, 4)))
+                )
                 C2W[3, 3] = 1.0
                 W2C = np.linalg.inv(C2W)
                 R = np.transpose(W2C[:3, :3])
@@ -430,41 +469,59 @@ class Tracer:
             FovX = Tracer.__focal2fov(focalx, orig_w)
             FovY = Tracer.__focal2fov(focaly, orig_h)
             # Compute the camera model parameters
-            camera_model_parameters = _3dgut_plugin.fromOpenCVPinholeCameraModelParameters(
-                resolution=np.array([orig_w, orig_h], dtype=np.uint32),
-                shutter_type=_3dgut_plugin.ShutterType.GLOBAL,
-                principal_point=np.array([orig_w, orig_h], dtype=np.float32) / 2,
-                focal_length=np.array(
-                    [orig_w / (2.0 * math.tan(FovX * 0.5)), orig_h / (2.0 * math.tan(FovY * 0.5))], dtype=np.float32
-                ),
-                radial_coeffs=np.zeros((6,), dtype=np.float32),
-                tangential_coeffs=np.zeros((2,), dtype=np.float32),
-                thin_prism_coeffs=np.zeros((4,), dtype=np.float32),
+            camera_model_parameters = (
+                _3dgut_plugin.fromOpenCVPinholeCameraModelParameters(
+                    resolution=np.array([orig_w, orig_h], dtype=np.uint32),
+                    shutter_type=_3dgut_plugin.ShutterType.GLOBAL,
+                    principal_point=np.array([orig_w, orig_h], dtype=np.float32) / 2,
+                    focal_length=np.array(
+                        [
+                            orig_w / (2.0 * math.tan(FovX * 0.5)),
+                            orig_h / (2.0 * math.tan(FovY * 0.5)),
+                        ],
+                        dtype=np.float32,
+                    ),
+                    radial_coeffs=np.zeros((6,), dtype=np.float32),
+                    tangential_coeffs=np.zeros((2,), dtype=np.float32),
+                    thin_prism_coeffs=np.zeros((4,), dtype=np.float32),
+                )
             )
-            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(R_start, T_start, R_end, T_end)
+            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(
+                R_start, T_start, R_end, T_end
+            )
 
         elif (K := gpu_batch.intrinsics_OpenCVPinholeCameraModelParameters) is not None:
-            camera_model_parameters = _3dgut_plugin.fromOpenCVPinholeCameraModelParameters(
-                resolution=K["resolution"],
-                shutter_type=SHUTTER_TYPE_MAP[K["shutter_type"]],
-                principal_point=K["principal_point"],
-                focal_length=K["focal_length"],
-                radial_coeffs=K["radial_coeffs"],
-                tangential_coeffs=K["tangential_coeffs"],
-                thin_prism_coeffs=K.get("thin_prism_coeffs", np.zeros((4,), dtype=np.float32)),
+            camera_model_parameters = (
+                _3dgut_plugin.fromOpenCVPinholeCameraModelParameters(
+                    resolution=K["resolution"],
+                    shutter_type=SHUTTER_TYPE_MAP[K["shutter_type"]],
+                    principal_point=K["principal_point"],
+                    focal_length=K["focal_length"],
+                    radial_coeffs=K["radial_coeffs"],
+                    tangential_coeffs=K["tangential_coeffs"],
+                    thin_prism_coeffs=K.get(
+                        "thin_prism_coeffs", np.zeros((4,), dtype=np.float32)
+                    ),
+                )
             )
-            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(R_start, T_start, R_end, T_end)
+            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(
+                R_start, T_start, R_end, T_end
+            )
 
         elif (K := gpu_batch.intrinsics_OpenCVFisheyeCameraModelParameters) is not None:
-            camera_model_parameters = _3dgut_plugin.fromOpenCVFisheyeCameraModelParameters(
-                resolution=K["resolution"],
-                shutter_type=SHUTTER_TYPE_MAP[K["shutter_type"]],
-                principal_point=K["principal_point"],
-                focal_length=K["focal_length"],
-                radial_coeffs=K["radial_coeffs"],
-                max_angle=K["max_angle"],
+            camera_model_parameters = (
+                _3dgut_plugin.fromOpenCVFisheyeCameraModelParameters(
+                    resolution=K["resolution"],
+                    shutter_type=SHUTTER_TYPE_MAP[K["shutter_type"]],
+                    principal_point=K["principal_point"],
+                    focal_length=K["focal_length"],
+                    radial_coeffs=K["radial_coeffs"],
+                    max_angle=K["max_angle"],
+                )
             )
-            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(R_start, T_start, R_end, T_end)
+            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(
+                R_start, T_start, R_end, T_end
+            )
 
         elif (K := gpu_batch.intrinsics_FThetaCameraModelParameters) is not None:
             POLYNOMIAL_TYPE_MAP = {
@@ -481,7 +538,9 @@ class Tracer:
                 max_angle=K["max_angle"],
                 linear_cde=K["linear_cde"],
             )
-            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(R_start, T_start, R_end, T_end)
+            return camera_model_parameters, Tracer.__create_sensor_pose_from_R_T(
+                R_start, T_start, R_end, T_end
+            )
 
         raise ValueError(
             f"Camera intrinsics unavailable or unsupported, input keys are [{', '.join(gpu_batch.keys())}]"

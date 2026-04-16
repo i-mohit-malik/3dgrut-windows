@@ -26,7 +26,9 @@ def setup_3dgrt(conf):
 
     include_paths = []
     include_paths.append(os.path.join(os.path.dirname(__file__), "include"))
-    include_paths.append(os.path.join(os.path.dirname(__file__), "dependencies", "optix-dev", "include"))
+    include_paths.append(
+        os.path.join(os.path.dirname(__file__), "dependencies", "optix-dev", "include")
+    )
 
     # Compiler options.
     cflags = []
@@ -49,7 +51,9 @@ def setup_3dgrt(conf):
     slang_build_env["PATH"] += ";" if os.name == "nt" else ":"
     slang_build_env["PATH"] += os.path.join(os.path.dirname(slang_mod.__file__), "bin")
     slang_build_inc_dir = os.path.join(os.path.dirname(__file__), "include")
-    slang_build_file_dir = os.path.join(os.path.dirname(__file__), "include", "3dgrt", "kernels", "slang")
+    slang_build_file_dir = os.path.join(
+        os.path.dirname(__file__), "include", "3dgrt", "kernels", "slang"
+    )
     subprocess.check_call(
         [
             "slangc",

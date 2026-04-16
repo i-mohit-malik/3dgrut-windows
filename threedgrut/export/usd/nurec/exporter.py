@@ -83,7 +83,12 @@ class NuRecExporter(ModelExporter):
 
     @torch.no_grad()
     def export(
-        self, model: ExportableModel, output_path: Path, dataset=None, conf: Dict[str, Any] = None, **kwargs
+        self,
+        model: ExportableModel,
+        output_path: Path,
+        dataset=None,
+        conf: Dict[str, Any] = None,
+        **kwargs,
     ) -> None:
         """Export the model to a NuRec USDZ file.
 
@@ -111,7 +116,11 @@ class NuRecExporter(ModelExporter):
         # Apply normalizing transform if enabled and dataset is provided
         normalizing_transform = np.eye(4)
         export_usd = getattr(conf, "export_usd", None)
-        apply_transform = getattr(export_usd if export_usd is not None else conf, "apply_normalizing_transform", True)
+        apply_transform = getattr(
+            export_usd if export_usd is not None else conf,
+            "apply_normalizing_transform",
+            True,
+        )
         if apply_transform and dataset is not None:
             try:
                 poses = dataset.get_poses()
@@ -160,7 +169,9 @@ class NuRecExporter(ModelExporter):
             )
         else:
             # For 3DGRT renderer, fall back to default splatting parameters
-            logger.warning("Using 3DGUT NuRec template for 3DGRT data, may see slight loss of quality.")
+            logger.warning(
+                "Using 3DGUT NuRec template for 3DGRT data, may see slight loss of quality."
+            )
 
         template = fill_3dgut_template(**template_params)
 
@@ -170,7 +181,9 @@ class NuRecExporter(ModelExporter):
             packed = msgpack.packb(template)
             f.write(packed)
 
-        model_file = NamedSerialized(filename=output_path.stem + ".nurec", serialized=buffer.getvalue())
+        model_file = NamedSerialized(
+            filename=output_path.stem + ".nurec", serialized=buffer.getvalue()
+        )
 
         apply_coordinate_transform = kwargs.get("apply_coordinate_transform", False)
 

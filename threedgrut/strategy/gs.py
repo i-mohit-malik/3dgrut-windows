@@ -29,7 +29,9 @@ class GSStrategy(BaseStrategy):
 
         # Parameters related to densification, pruning and reset
         self.split_n_gaussians = self.conf.strategy.densify.split.n_gaussians
-        self.relative_size_threshold = self.conf.strategy.densify.relative_size_threshold
+        self.relative_size_threshold = (
+            self.conf.strategy.densify.relative_size_threshold
+        )
         self.prune_density_threshold = self.conf.strategy.prune.density_threshold
         self.clone_grad_threshold = self.conf.strategy.densify.clone_grad_threshold
         self.split_grad_threshold = self.conf.strategy.densify.split_grad_threshold
@@ -49,14 +51,24 @@ class GSStrategy(BaseStrategy):
 
     def init_densification_buffer(self, checkpoint: Optional[dict] = None):
         if checkpoint is not None:
-            self.densify_grad_norm_accum = checkpoint["densify_grad_norm_accum"][0].detach()
-            self.densify_grad_norm_denom = checkpoint["densify_grad_norm_denom"][0].detach()
+            self.densify_grad_norm_accum = checkpoint["densify_grad_norm_accum"][
+                0
+            ].detach()
+            self.densify_grad_norm_denom = checkpoint["densify_grad_norm_denom"][
+                0
+            ].detach()
         else:
             num_gaussians = self.model.num_gaussians
-            self.densify_grad_norm_accum = torch.zeros((num_gaussians, 1), dtype=torch.float, device=self.model.device)
-            self.densify_grad_norm_denom = torch.zeros((num_gaussians, 1), dtype=torch.int, device=self.model.device)
+            self.densify_grad_norm_accum = torch.zeros(
+                (num_gaussians, 1), dtype=torch.float, device=self.model.device
+            )
+            self.densify_grad_norm_denom = torch.zeros(
+                (num_gaussians, 1), dtype=torch.int, device=self.model.device
+            )
 
-    def _post_backward(self, step: int, scene_extent: float, train_dataset, batch=None, writer=None) -> bool:
+    def _post_backward(
+        self, step: int, scene_extent: float, train_dataset, batch=None, writer=None
+    ) -> bool:
         """Callback function to be executed after the `loss.backward()` call."""
 
         # Update densification buffer:
@@ -65,13 +77,18 @@ class GSStrategy(BaseStrategy):
                 self.update_gradient_buffer(sensor_position=batch.T_to_world[0, :3, 3])
 
         # Clamp density
-        if check_step_condition(step, 0, -1, 1) and self.conf.model.density_activation == "none":
+        if (
+            check_step_condition(step, 0, -1, 1)
+            and self.conf.model.density_activation == "none"
+        ):
             with torch.cuda.nvtx.range(f"train_{step}_clamp_density"):
                 self.model.clamp_density()
 
         return False
 
-    def _post_optimizer_step(self, step: int, scene_extent: float, train_dataset, batch=None, writer=None) -> bool:
+    def _post_optimizer_step(
+        self, step: int, scene_extent: float, train_dataset, batch=None, writer=None
+    ) -> bool:
         """Callback function to be executed after the optimizer step."""
         scene_updated = False
         # Densify the Gaussians
@@ -131,7 +148,9 @@ class GSStrategy(BaseStrategy):
         params_grad = self.model.positions.grad
         mask = (params_grad != 0).max(dim=1)[0]
         assert params_grad is not None
-        distance_to_camera = (self.model.positions[mask] - sensor_position).norm(dim=1, keepdim=True)
+        distance_to_camera = (self.model.positions[mask] - sensor_position).norm(
+            dim=1, keepdim=True
+        )
 
         self.densify_grad_norm_accum[mask] += (
             torch.norm(params_grad[mask] * distance_to_camera, dim=-1, keepdim=True) / 2
@@ -162,19 +181,25 @@ class GSStrategy(BaseStrategy):
         padded_grad[: densify_grad_norm.shape[0]] = densify_grad_norm.squeeze()
         mask = torch.where(padded_grad >= self.split_grad_threshold, True, False)
         mask = torch.logical_and(
-            mask, torch.max(self.model.get_scale(), dim=1).values > self.relative_size_threshold * scene_extent
+            mask,
+            torch.max(self.model.get_scale(), dim=1).values
+            > self.relative_size_threshold * scene_extent,
         )
 
         stds = self.model.get_scale()[mask].repeat(self.split_n_gaussians, 1)
         means = torch.zeros((stds.size(0), 3), device="cuda")
         samples = torch.normal(mean=means, std=stds)
-        rots = quaternion_to_so3(self.model.rotation[mask]).repeat(self.split_n_gaussians, 1, 1)
+        rots = quaternion_to_so3(self.model.rotation[mask]).repeat(
+            self.split_n_gaussians, 1, 1
+        )
         offsets = torch.bmm(rots, samples.unsqueeze(-1)).squeeze(-1)
         # stats
         if self.conf.strategy.print_stats:
             n_before = mask.shape[0]
             n_clone = mask.sum()
-            logger.info(f"Splitted {n_clone} / {n_before} ({n_clone/n_before*100:.2f}%) gaussians")
+            logger.info(
+                f"Splitted {n_clone} / {n_before} ({n_clone/n_before*100:.2f}%) gaussians"
+            )
 
         def update_param_fn(name: str, param: torch.Tensor) -> torch.Tensor:
             repeats = [self.split_n_gaussians] + [1] * (param.dim() - 1)
@@ -182,17 +207,23 @@ class GSStrategy(BaseStrategy):
                 p_split = param[mask].repeat(repeats) + offsets  # [2N, 3]
             elif name == "scale":
                 p_split = self.model.scale_activation_inv(
-                    self.model.scale_activation(param[mask].repeat(repeats)) / (0.8 * self.split_n_gaussians)
+                    self.model.scale_activation(param[mask].repeat(repeats))
+                    / (0.8 * self.split_n_gaussians)
                 )
             else:
                 p_split = param[mask].repeat(repeats)
 
-            p_new = torch.nn.Parameter(torch.cat([param[~mask], p_split]), requires_grad=param.requires_grad)
+            p_new = torch.nn.Parameter(
+                torch.cat([param[~mask], p_split]), requires_grad=param.requires_grad
+            )
 
             return p_new
 
         def update_optimizer_fn(key: str, v: torch.Tensor) -> torch.Tensor:
-            v_split = torch.zeros((self.split_n_gaussians * int(mask.sum()), *v.shape[1:]), device=v.device)
+            v_split = torch.zeros(
+                (self.split_n_gaussians * int(mask.sum()), *v.shape[1:]),
+                device=v.device,
+            )
             return torch.cat([v[~mask], v_split])
 
         self._update_param_with_optimizer(update_param_fn, update_optimizer_fn)
@@ -200,38 +231,51 @@ class GSStrategy(BaseStrategy):
 
     @torch.cuda.nvtx.range("clone_gaussians")
     def clone_gaussians(self, densify_grad_norm: torch.Tensor, scene_extent: float):
-        assert densify_grad_norm is not None, "Positional gradients must be available in order to clone the Gaussians"
+        assert (
+            densify_grad_norm is not None
+        ), "Positional gradients must be available in order to clone the Gaussians"
         # Extract points that satisfy the gradient condition
         mask = torch.where(densify_grad_norm >= self.clone_grad_threshold, True, False)
 
         # If the gaussians are larger they shouldn't be cloned, but rather split
         mask = torch.logical_and(
-            mask, torch.max(self.model.get_scale(), dim=1).values <= self.relative_size_threshold * scene_extent
+            mask,
+            torch.max(self.model.get_scale(), dim=1).values
+            <= self.relative_size_threshold * scene_extent,
         )
 
         # stats
         if self.conf.strategy.print_stats:
             n_before = mask.shape[0]
             n_clone = mask.sum()
-            logger.info(f"Cloned {n_clone} / {n_before} ({n_clone/n_before*100:.2f}%) gaussians")
+            logger.info(
+                f"Cloned {n_clone} / {n_before} ({n_clone/n_before*100:.2f}%) gaussians"
+            )
 
         def update_param_fn(name: str, param: torch.Tensor) -> torch.Tensor:
             param_new = torch.cat([param, param[mask]])
             return torch.nn.Parameter(param_new, requires_grad=param.requires_grad)
 
         def update_optimizer_fn(key: str, v: torch.Tensor) -> torch.Tensor:
-            return torch.cat([v, torch.zeros((int(mask.sum()), *v.shape[1:]), device=v.device)])
+            return torch.cat(
+                [v, torch.zeros((int(mask.sum()), *v.shape[1:]), device=v.device)]
+            )
 
         self._update_param_with_optimizer(update_param_fn, update_optimizer_fn)
         self.reset_densification_buffers()
 
     def prune_gaussians_weight(self):
         # Prune the Gaussians based on their weight
-        mask = self.model.rolling_weight_contrib[:, 0] >= self.conf.strategy.prune_weight.weight_threshold
+        mask = (
+            self.model.rolling_weight_contrib[:, 0]
+            >= self.conf.strategy.prune_weight.weight_threshold
+        )
         if self.conf.strategy.print_stats:
             n_before = mask.shape[0]
             n_prune = n_before - mask.sum()
-            logger.info(f"Weight-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians")
+            logger.info(
+                f"Weight-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians"
+            )
 
         def update_param_fn(name: str, param: torch.Tensor) -> torch.Tensor:
             return torch.nn.Parameter(param[mask], requires_grad=param.requires_grad)
@@ -246,14 +290,20 @@ class GSStrategy(BaseStrategy):
         cam_normals = torch.from_numpy(dataset.poses[:, :3, 2]).to(self.model.device)
         similarities = torch.matmul(self.model.positions, cam_normals.T)
         cam_dists = similarities.min(dim=1)[0].clamp(min=1e-8)
-        ratio = self.model.get_scale().min(dim=1)[0] / cam_dists * dataset.intrinsic[0].max()
+        ratio = (
+            self.model.get_scale().min(dim=1)[0]
+            / cam_dists
+            * dataset.intrinsic[0].max()
+        )
 
         # Prune the Gaussians based on their weight
         mask = ratio >= self.conf.strategy.prune_scale.threshold
         if self.conf.strategy.print_stats:
             n_before = mask.shape[0]
             n_prune = n_before - mask.sum()
-            logger.info(f"Scale-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians")
+            logger.info(
+                f"Scale-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians"
+            )
 
         def update_param_fn(name: str, param: torch.Tensor) -> torch.Tensor:
             return torch.nn.Parameter(param[mask], requires_grad=param.requires_grad)
@@ -271,7 +321,9 @@ class GSStrategy(BaseStrategy):
         if self.conf.strategy.print_stats:
             n_before = mask.shape[0]
             n_prune = n_before - mask.sum()
-            logger.info(f"Density-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians")
+            logger.info(
+                f"Density-pruned {n_prune} / {n_before} ({n_prune/n_before*100:.2f}%) gaussians"
+            )
 
         def update_param_fn(name: str, param: torch.Tensor) -> torch.Tensor:
             return torch.nn.Parameter(param[mask], requires_grad=param.requires_grad)
@@ -308,7 +360,9 @@ class GSStrategy(BaseStrategy):
                 self.model.get_density() * self.conf.strategy.density_decay.gamma
             )
 
-            return torch.nn.Parameter(decayed_densities, requires_grad=param.requires_grad)
+            return torch.nn.Parameter(
+                decayed_densities, requires_grad=param.requires_grad
+            )
 
         self._update_param_with_optimizer(update_param_fn, None, names=["density"])
 
@@ -317,7 +371,9 @@ class GSStrategy(BaseStrategy):
             assert name == "density", "wrong paramaeter passed to update_param_fn"
             densities = torch.clamp(
                 param,
-                max=self.model.density_activation_inv(torch.tensor(self.new_max_density)).item(),
+                max=self.model.density_activation_inv(
+                    torch.tensor(self.new_max_density)
+                ).item(),
             )
             return torch.nn.Parameter(densities)
 
@@ -325,4 +381,6 @@ class GSStrategy(BaseStrategy):
             return torch.zeros_like(v)
 
         # update the parameters and the state in the optimizers
-        self._update_param_with_optimizer(update_param_fn, update_optimizer_fn, names=["density"])
+        self._update_param_with_optimizer(
+            update_param_fn, update_optimizer_fn, names=["density"]
+        )

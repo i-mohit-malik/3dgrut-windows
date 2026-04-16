@@ -65,7 +65,9 @@ class Renderer:
         elif conf.model.background.color == "white":
             self.bg_color = torch.ones((3,), dtype=torch.float32, device="cuda")
         else:
-            assert False, f"{conf.model.background.color} is not a supported background color."
+            assert (
+                False
+            ), f"{conf.model.background.color} is not a supported background color."
 
     def create_test_dataloader(self, conf):
         """Create the test dataloader for the given configuration."""
@@ -88,7 +90,14 @@ class Renderer:
 
     @classmethod
     def from_checkpoint(
-        cls, checkpoint_path, out_dir, path="", save_gt=True, writer=None, model=None, computes_extra_metrics=True
+        cls,
+        checkpoint_path,
+        out_dir,
+        path="",
+        save_gt=True,
+        writer=None,
+        model=None,
+        computes_extra_metrics=True,
     ):
         """Loads checkpoint for test path.
         If path is stated, it will override the test path in checkpoint.
@@ -107,7 +116,9 @@ class Renderer:
 
         object_name = Path(conf.path).stem
         experiment_name = conf["experiment_name"]
-        writer, out_dir, run_name = create_summary_writer(conf, object_name, out_dir, experiment_name, use_wandb=False)
+        writer, out_dir, run_name = create_summary_writer(
+            conf, object_name, out_dir, experiment_name, use_wandb=False
+        )
 
         if model is None:
             # Initialize the model and the optix context
@@ -124,7 +135,9 @@ class Renderer:
 
             # Derive config from training settings to match trainer.py
             use_controller = conf.post_processing.get("use_controller", True)
-            n_distillation_steps = conf.post_processing.get("n_distillation_steps", 5000)
+            n_distillation_steps = conf.post_processing.get(
+                "n_distillation_steps", 5000
+            )
             if use_controller and n_distillation_steps > 0:
                 main_training_steps = conf.n_iterations - n_distillation_steps
                 controller_activation_ratio = main_training_steps / conf.n_iterations
@@ -142,11 +155,15 @@ class Renderer:
                 controller_activation_ratio=controller_activation_ratio,
             )
 
-            post_processing = PPISP.from_state_dict(checkpoint["post_processing"]["module"], config=ppisp_config)
+            post_processing = PPISP.from_state_dict(
+                checkpoint["post_processing"]["module"], config=ppisp_config
+            )
             post_processing = post_processing.to("cuda")
             num_cameras = post_processing.crf_params.shape[0]
             num_frames = post_processing.exposure_params.shape[0]
-            logger.info(f"📷 {method.upper()} loaded from checkpoint: {num_cameras} cameras, {num_frames} frames")
+            logger.info(
+                f"📷 {method.upper()} loaded from checkpoint: {num_cameras} cameras, {num_frames} frames"
+            )
 
         return Renderer(
             model=model,
@@ -200,14 +217,20 @@ class Renderer:
         if self.compute_extra_metrics:
             criterions |= {
                 "ssim": StructuralSimilarityIndexMeasure(data_range=1.0).to("cuda"),
-                "lpips": LearnedPerceptualImagePatchSimilarity(net_type="vgg", normalize=True).to("cuda"),
+                "lpips": LearnedPerceptualImagePatchSimilarity(
+                    net_type="vgg", normalize=True
+                ).to("cuda"),
             }
 
-        output_path_renders = os.path.join(self.out_dir, f"ours_{int(self.global_step)}", "renders")
+        output_path_renders = os.path.join(
+            self.out_dir, f"ours_{int(self.global_step)}", "renders"
+        )
         os.makedirs(output_path_renders, exist_ok=True)
 
         if self.save_gt:
-            output_path_gt = os.path.join(self.out_dir, f"ours_{int(self.global_step)}", "gt")
+            output_path_gt = os.path.join(
+                self.out_dir, f"ours_{int(self.global_step)}", "gt"
+            )
             os.makedirs(output_path_gt, exist_ok=True)
 
         psnr = []
@@ -227,7 +250,9 @@ class Renderer:
         worst_psnr_img = None
         worst_psnr_img_gt = None
 
-        logger.start_progress(task_name="Rendering", total_steps=len(self.dataloader), color="orange1")
+        logger.start_progress(
+            task_name="Rendering", total_steps=len(self.dataloader), color="orange1"
+        )
 
         for iteration, batch in enumerate(self.dataloader):
 
@@ -239,7 +264,9 @@ class Renderer:
 
             # Apply post-processing
             if self.post_processing is not None:
-                outputs = apply_post_processing(self.post_processing, outputs, gpu_batch, training=False)
+                outputs = apply_post_processing(
+                    self.post_processing, outputs, gpu_batch, training=False
+                )
 
             pred_rgb_full = outputs["pred_rgb"]
             rgb_gt_full = gpu_batch.rgb_gt
@@ -259,7 +286,9 @@ class Renderer:
                 )
 
             # Compute the loss
-            psnr_single_img = criterions["psnr"](outputs["pred_rgb"], gpu_batch.rgb_gt).item()
+            psnr_single_img = criterions["psnr"](
+                outputs["pred_rgb"], gpu_batch.rgb_gt
+            ).item()
             psnr.append(psnr_single_img)  # evaluation on valid rays only
             logger.info(f"Frame {iteration}, PSNR: {psnr[-1]}")
 
@@ -306,7 +335,12 @@ class Renderer:
             # Record the time
             inference_time.append(outputs["frame_time_ms"])
 
-            logger.log_progress(task_name="Rendering", advance=1, iteration=f"{str(iteration)}", psnr=psnr[-1])
+            logger.log_progress(
+                task_name="Rendering",
+                advance=1,
+                iteration=f"{str(iteration)}",
+                psnr=psnr[-1],
+            )
 
         logger.end_progress(task_name="Rendering")
 
@@ -330,7 +364,9 @@ class Renderer:
         )
 
         if self.conf.render.enable_kernel_timings:
-            table["mean_inference_time"] = f"{'{:.2f}'.format(mean_inference_time)}" + " ms/frame"
+            table["mean_inference_time"] = (
+                f"{'{:.2f}'.format(mean_inference_time)}" + " ms/frame"
+            )
 
         # Save metrics to JSON file
         metrics_json = dict(
@@ -355,7 +391,9 @@ class Renderer:
             self.writer.add_scalar("cc_psnr/test", mean_cc_psnr, self.global_step)
             self.writer.add_scalar("cc_ssim/test", mean_cc_ssim, self.global_step)
             self.writer.add_scalar("cc_lpips/test", mean_cc_lpips, self.global_step)
-            self.writer.add_scalar("time/inference/test", mean_inference_time, self.global_step)
+            self.writer.add_scalar(
+                "time/inference/test", mean_inference_time, self.global_step
+            )
 
             if best_psnr_img is not None:
                 self.writer.add_images(

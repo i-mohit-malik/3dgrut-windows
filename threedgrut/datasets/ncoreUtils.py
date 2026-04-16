@@ -41,7 +41,9 @@ class HalfClosedInterval:
         that are within the interval"""
         cover_range_start = np.argmax(self.start <= sorted_samples).item()
         cover_range_stop = (
-            np.argmin(sorted_samples < self.end).item() if self.end < sorted_samples[-1] else len(sorted_samples)
+            np.argmin(sorted_samples < self.end).item()
+            if self.end < sorted_samples[-1]
+            else len(sorted_samples)
         )  # full range of frames
 
         return range(cover_range_start, cover_range_stop)
@@ -52,7 +54,9 @@ class HalfClosedInterval:
         elif isinstance(item, HalfClosedInterval):
             return (self.start <= item.start) and (item.end <= self.end)
         else:
-            raise TypeError(f"Expected int or HalfClosedInterval, got {type(item).__name__}")
+            raise TypeError(
+                f"Expected int or HalfClosedInterval, got {type(item).__name__}"
+            )
 
 
 @dataclasses.dataclass(slots=False, kw_only=True)
@@ -78,7 +82,10 @@ class Labels:
                     v = v.unsqueeze(0)
                 if v is not None:
                     out_default[k].append(v)
-        out = {k: torch.cat(v, dim=0) if isinstance(v[0], torch.Tensor) else None for k, v in out_default.items()}
+        out = {
+            k: torch.cat(v, dim=0) if isinstance(v[0], torch.Tensor) else None
+            for k, v in out_default.items()
+        }
 
         return Labels(**out)
 
@@ -103,9 +110,15 @@ class Batch:
 
     idx: list[int]
     labels: Labels
-    T_camera_to_world: torch.Tensor  # (4, 4) camera-to-world in world-global space (START pose)
-    T_camera_to_world_end: torch.Tensor  # (4, 4) camera-to-world END pose (for rolling shutter interpolation)
-    camera_id: Union[str, list[str], None] = None  # Camera ID string for intrinsics / ray cache lookup
+    T_camera_to_world: (
+        torch.Tensor
+    )  # (4, 4) camera-to-world in world-global space (START pose)
+    T_camera_to_world_end: (
+        torch.Tensor
+    )  # (4, 4) camera-to-world END pose (for rolling shutter interpolation)
+    camera_id: Union[str, list[str], None] = (
+        None  # Camera ID string for intrinsics / ray cache lookup
+    )
     h: Union[list[int], int, None] = None
     w: Union[list[int], int, None] = None
     worker_id: Union[list[int], int, None] = None
@@ -149,7 +162,9 @@ class Batch:
         return Batch(**out)
 
 
-def field_numpy_array(dtype_like: npt.DTypeLike, shape: tuple[int, ...], *args, **kwargs):
+def field_numpy_array(
+    dtype_like: npt.DTypeLike, shape: tuple[int, ...], *args, **kwargs
+):
     """Provides encoder / decoder functionality for numpy arrays or dicts or arrays into field types compatible with dataclass-JSON
 
     Args:
@@ -162,7 +177,10 @@ def field_numpy_array(dtype_like: npt.DTypeLike, shape: tuple[int, ...], *args, 
 
     def validate_shape(array: np.ndarray) -> np.ndarray:
         assert len(array.shape) == len(shape) and all(
-            [dim == expected_dim if expected_dim != -1 else True for (dim, expected_dim) in zip(array.shape, shape)]
+            [
+                dim == expected_dim if expected_dim != -1 else True
+                for (dim, expected_dim) in zip(array.shape, shape)
+            ]
         ), f"Array {array} not having expected shape {shape}"
         return array
 
@@ -170,12 +188,17 @@ def field_numpy_array(dtype_like: npt.DTypeLike, shape: tuple[int, ...], *args, 
         match input:
             case dict():
                 # decode dict[<key-type>, list]
-                return {key: validate_shape(np.array(value, dtype=dtype)) for (key, value) in input.items()}
+                return {
+                    key: validate_shape(np.array(value, dtype=dtype))
+                    for (key, value) in input.items()
+                }
             case list():
                 # encode list
                 return validate_shape(np.array(input, dtype=dtype))
             case _:
-                raise ValueError(f"field_numpy_array: unsupported decoder input type {type(input)}")
+                raise ValueError(
+                    f"field_numpy_array: unsupported decoder input type {type(input)}"
+                )
 
     def encoder(input: np.ndarray | dict[Any, np.ndarray]) -> list | dict[Any, list]:
         match input:
@@ -184,15 +207,26 @@ def field_numpy_array(dtype_like: npt.DTypeLike, shape: tuple[int, ...], *args, 
                 assert all(
                     [array.dtype == dtype for array in input.values()]
                 ), f"Not all arrays in {input} of expected dtype {dtype}"
-                return {key: np.ndarray.tolist(validate_shape(array)) for (key, array) in input.items()}
+                return {
+                    key: np.ndarray.tolist(validate_shape(array))
+                    for (key, array) in input.items()
+                }
             case np.ndarray():
                 # encode as list
-                assert input.dtype == dtype, f"Provided array {input} is not of expected dtype {dtype}"
+                assert (
+                    input.dtype == dtype
+                ), f"Provided array {input} is not of expected dtype {dtype}"
                 return np.ndarray.tolist(validate_shape(input))
             case _:
-                raise ValueError(f"field_numpy_array: unsupported encoder input type {type(input)}")
+                raise ValueError(
+                    f"field_numpy_array: unsupported encoder input type {type(input)}"
+                )
 
-    return dataclasses.field(metadata=dataclasses_json.config(encoder=encoder, decoder=decoder), *args, **kwargs)
+    return dataclasses.field(
+        metadata=dataclasses_json.config(encoder=encoder, decoder=decoder),
+        *args,
+        **kwargs,
+    )
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -212,7 +246,10 @@ class FrameConversion(dataclasses_json.DataClassJsonMixin):
 
     @classmethod
     def from_origin_scale_axis(
-        cls, target_origin: npt.NDArray[np.float32], target_scale: float, target_axis: list[int]
+        cls,
+        target_origin: npt.NDArray[np.float32],
+        target_scale: float,
+        target_axis: list[int],
     ):
         """Construct FrameConversion from
         - target_origin: origin of the target frame relative to the source frame (in source-frame units)
@@ -246,7 +283,9 @@ class FrameConversion(dataclasses_json.DataClassJsonMixin):
         """The uniform scale of the target frame relative to the source frame"""
         return 1 / self.matrix[3, 3]
 
-    def get_transformation_matrices(self) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32]]:
+    def get_transformation_matrices(
+        self,
+    ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32]]:
         """Returns scale-aware (4,4) matrices T / S, which can be used to transform
 
         - source *points* / *vectors* x_source to the target frame via
