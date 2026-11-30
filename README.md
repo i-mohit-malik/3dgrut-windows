@@ -1,3 +1,27 @@
+# 3DGRUT on Windows
+
+> **This is not the official repository.** It is a personal copy of NVIDIA's [nv-tlabs/3dgrut](https://github.com/nv-tlabs/3dgrut) (3D Gaussian Ray Tracing and 3D Gaussian Unscented Transform), taken at upstream commit `f355376` (24 March 2026), with the changes I needed to build and run it on Windows. All research, method and original code are by the 3DGRUT authors at NVIDIA; see [ATTRIBUTIONS.md](ATTRIBUTIONS.md) and the [licence](LICENSE). Their README follows unchanged below this note.
+
+## What I changed
+
+Maintained by [Mohit Malik](https://github.com/i-mohit-malik). I used this build to reconstruct scenes from Meta Quest 3 captures.
+
+| Area | Change | Why |
+|---|---|---|
+| Install | `install_env.ps1` installs requirements with `--no-build-isolation` | The native dependencies failed to build in pip's isolated environment on Windows |
+| 3DGRT tracer | OptiX CUDA kernels compiled as C++17 instead of C++14 | Compile error with the current toolchain |
+| 3DGUT tracer | Removed duplicate `dot`/`cross` helpers in favour of `cudaMath.cuh`, used `make_float3(0.f)` and `FLT_EPSILON` in place of `__FLT_EPSILON__` | Redefinition, ambiguous-overload and GCC-only-macro errors under MSVC |
+| Playground GUI | Slider calls in `ps_gui.py` updated to positional min/max, `power=` removed | The keyword arguments were dropped in newer Polyscope releases |
+| Training GUI | `set_bounding_box` receives only the XYZ components | Crash when the scene bounding box carried extra components |
+| PLY export | Adds standard `red`/`green`/`blue` fields computed from the base colour | Exported point clouds showed no colour in common viewers |
+| Housekeeping | Code formatting pass, `.gitignore` entry for playground scenes | |
+
+The full diff against upstream is [`f355376...main`](https://github.com/i-mohit-malik/3dgrut-windows/compare/f355376...main).
+
+These are local fixes, not an upstream-reviewed port. If you want the method itself, use the official repository.
+
+---
+
 <p align="center">
   <img height="100" src="assets/3dgrut_logo.png">
 </p>
